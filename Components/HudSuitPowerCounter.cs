@@ -1,4 +1,5 @@
 using EFT;
+using EFT.Ballistics;
 using EFT.InventoryLogic;
 using HEVSuitMod.Tools;
 using HEVSuitMod.Types;
@@ -11,8 +12,7 @@ namespace HEVSuitMod.Components;
 public class HudSuitPowerCounter : MonoBehaviour
 {
 	private readonly HudIcon[] suitIcons = new HudIcon[5]; // 3 digits[0,1,2] + fullicon[3] + emptyicon[4]
-
-	private Action<DamageInfoStruct, EBodyPart, float> SuitPowerChangedHandler;
+	private Action<DamageInfo, EBodyPart, float> SuitPowerChangedHandler;
 	private Action<Item> VestItemChangedHandler;
 	private HudIcon SuitFull => suitIcons[3];
 	private HudIcon[] SuitNumbers => [suitIcons[0], suitIcons[1], suitIcons[2]];
@@ -50,12 +50,12 @@ public class HudSuitPowerCounter : MonoBehaviour
 	}
 #pragma warning restore IDE0051
 
-	private void SuitPowerChanged(DamageInfoStruct? damageInfo)
+	private void SuitPowerChanged(DamageInfo? damageInfo)
 	{
 		// TODO: This will eventually be the HEV suit itself, using a Strandhogg for testing right now
 		float currentDurability = 0f, maxDurability = 0f;
-		//if (GamePlayerOwner.MyPlayer.Equipment.GetSlot(EquipmentSlot.TacticalVest).ContainedItem is not VestItemClass vest)
-		if (!ItemUtils.TryGetEquipment(EquipmentSlot.TacticalVest, out VestItemClass vest))
+		//if (GamePlayerOwner.MyPlayer.Equipment.GetSlot(EquipmentSlot.TacticalVest).ContainedItem is not Vest vest)
+		if (!ItemUtils.TryGetEquipment(EquipmentSlot.TacticalVest, out Vest vest))
 		{
 			SuitFull.Image.fillAmount = 0f;
 			Hud.IconSetDigits(SuitNumbers, 0);
@@ -64,7 +64,7 @@ public class HudSuitPowerCounter : MonoBehaviour
 
 		foreach (Slot slot in vest.Slots)
 		{
-			if (slot.ContainedItem is not ArmoredEquipmentItemClass component)
+			if (slot.ContainedItem is not ArmoredEquipment component)
 				continue;
 
 			currentDurability += component.Repairable.Durability;
