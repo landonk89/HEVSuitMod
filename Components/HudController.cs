@@ -78,7 +78,10 @@ public class HudController : MonoBehaviour
 
 	private void OnDestroy()
 	{
-		GamePlayerOwner.MyPlayer.OnInventoryOpened -= OnInventoryOpened;
+		Player player = GamePlayerOwner.MyPlayer;
+		if (player != null)
+			player.OnInventoryOpened -= OnInventoryOpened;
+
 		Destroy(hudWeaponSelection);
 		Destroy(hudDamageIndicators);
 		Destroy(hudDamageIcons);
@@ -88,6 +91,11 @@ public class HudController : MonoBehaviour
 		Destroy(hudSuitPowerCounter);
 		Destroy(hudItemPickups);
 		Destroy(hudCrosshair);
+
+		// Hud is instantiated in Awake, so it must be destroyed here too. Destroying only the
+		// components left the prefab root orphaned in the scene, one more per raid.
+		if (Hud != null)
+			Destroy(Hud);
 	}
 
 	private void Update()

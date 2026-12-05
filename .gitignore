@@ -370,3 +370,9 @@ Analysis.md
 References/
 # Per-machine SptDir override (see HEVSuitMod.csproj)
 Spt.props
+
+# Build logs / scratch output, never commit these
+buildout.txt
+cslist.txt
+fullbuild.txt
+objlist.txt

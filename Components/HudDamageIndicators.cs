@@ -41,7 +41,9 @@ public class HudDamageIndicators : MonoBehaviour
 
 	private void OnDestroy()
 	{
-		GamePlayerOwner.MyPlayer.BeingHitAction -= OnPlayerHit;
+		Player player = GamePlayerOwner.MyPlayer;
+		if (player != null)
+			player.BeingHitAction -= OnPlayerHit;
 	}
 
 	private void Update()

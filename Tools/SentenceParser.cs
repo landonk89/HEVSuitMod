@@ -3,6 +3,7 @@ using HEVSuitMod.Types;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using UnityEngine;
 
 namespace HEVSuitMod.Tools;
@@ -75,6 +76,12 @@ public class SentenceParser
 		List<HEVAudioClip> clips = [];
 
 		int index = span.IndexOf(' ');
+		if (index < 0)
+		{
+			log.LogWarning($"Malformed sentence, no identifier: '{sentence}'");
+			return new HEVSentence(string.Empty, clips);
+		}
+
 		int position = index + 1;
 		var firstToken = span[..index];
 		while (position <= span.Length)
@@ -105,6 +112,12 @@ public class SentenceParser
 			if (!token.IsEmpty && token[0] == '[')
 			{
 				int end = token.IndexOf(']');
+				if (end < 0)
+				{
+					log.LogWarning($"Unclosed '[' in '{token.ToString()}'; skipping token.");
+					continue;
+				}
+
 				var parameters = token[1..end];
 				while (!parameters.IsEmpty)
 				{
@@ -122,25 +135,62 @@ public class SentenceParser
 					}
 
 					int colon = pair.IndexOf(':');
+					if (colon < 0)
+					{
+						log.LogWarning($"Tag '{pair.ToString()}' is missing a ':' separator; ignoring it.");
+						continue;
+					}
+
 					var key = pair[..colon];
 					var val = pair[(colon + 1)..];
 
+					// Parse with the invariant culture: a comma decimal separator on a
+					// non-English locale would otherwise make float.Parse throw and abort
+					// the whole bundle load.
 					if (key.SequenceEqual("l"))
-						loops = int.Parse(val);
+					{
+						if (int.TryParse(val.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedLoops))
+							loops = parsedLoops;
+						else
+							log.LogWarning($"Invalid loop count '{val.ToString()}' in tag '{pair.ToString()}'; using 1.");
+					}
 					else if (key.SequenceEqual("i"))
-						interval = float.Parse(val);
+					{
+						if (float.TryParse(val.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out float parsedInterval))
+							interval = parsedInterval;
+						else
+							log.LogWarning($"Invalid interval '{val.ToString()}' in tag '{pair.ToString()}'; using 0.");
+					}
 					else if (key.SequenceEqual("p"))
-						pitch = float.Parse(val);
+					{
+						if (float.TryParse(val.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out float parsedPitch))
+							pitch = parsedPitch;
+						else
+							log.LogWarning($"Invalid pitch '{val.ToString()}' in tag '{pair.ToString()}'; using 1.");
+					}
 					else if (key.SequenceEqual("v"))
-						volume *= float.Parse(val);
+					{
+						if (float.TryParse(val.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out float parsedVolume))
+							volume *= parsedVolume;
+						else
+							log.LogWarning($"Invalid volume '{val.ToString()}' in tag '{pair.ToString()}'; using 1.");
+					}
 					else if (key.SequenceEqual("d"))
-						delay = float.Parse(val);
+					{
+						if (float.TryParse(val.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out float parsedDelay))
+							delay = parsedDelay;
+						else
+							log.LogWarning($"Invalid delay '{val.ToString()}' in tag '{pair.ToString()}'; using the default.");
+					}
 				}
 				file = token[(end + 1)..];
 			}
 
-			string path = (workingDirectory + file.ToString().ToLower() + ".wav");
-			if (!allFiles.Contains(path.ToLower()))
+			string path = workingDirectory + file.ToString() + ".wav";
+			// The bundle's asset names and the sentence file's casing can disagree, so match
+			// case-insensitively and load using the bundle's real name.
+			int assetIndex = allFiles.FindIndex(f => f.Equals(path, StringComparison.OrdinalIgnoreCase));
+			if (assetIndex < 0)
 			{
 				string missingFile = $"hevsuit.bundle/{path}";
 				if (!missingFiles.Contains(missingFile))
@@ -148,7 +198,8 @@ public class SentenceParser
 
 				continue;
 			}
-			var clipAsset = Assets.LoadAsset<AudioClip>(path);
+
+			var clipAsset = Assets.LoadAsset<AudioClip>(allFiles[assetIndex]);
 			clips.Add(new HEVAudioClip(clipAsset, loops, interval, pitch, volume, delay));
 		}
 		return new HEVSentence(firstToken.ToString(), clips);

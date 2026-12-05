@@ -38,7 +38,13 @@ public class HudCrosshair : MonoBehaviour
 
 	private void OnDestroy()
 	{
-		GamePlayerOwner.MyPlayer.HandsChangedEvent -= HandsChanged;
+		Player player = GamePlayerOwner.MyPlayer;
+		if (player != null)
+			player.HandsChangedEvent -= HandsChanged;
+
+		// Subscribed in Awake/HandsChanged; without this a destroyed crosshair keeps
+		// receiving aim events from the firearm it was attached to.
+		currentFirearm?.OnAimingChanged -= AimingChanged;
 	}
 
 	private void Update()

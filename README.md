@@ -18,6 +18,39 @@ This is the first version that I consider somewhat functional.
 * Picking up items in the world will display a notification icon on the right side
 * Weapon selection will show an icon and ammo level of the weapon at the top
 
+## Building and installing
+
+The project references the game's assemblies directly, and they are **not committed** — they are Battlestate / Unity / SPT binaries and are not redistributable. The build reads them straight out of a working SPT install, so you point the build at your own copy.
+
+Point `SptDir` at your install using whichever of these suits you. First match wins:
+
+| How | Example |
+|---|---|
+| Command line (wins over everything) | `dotnet build -c Release -p:SptDir='C:\Games\spt'` |
+| `Spt.props` beside the csproj (gitignored) | see below |
+| `SPT_DIR` environment variable | `export SPT_DIR='C:\Games\spt'` |
+| Default baked into `HEVSuitMod.csproj` | `/mnt/Secondary/Games/spt` |
+
+For a permanent local setting, drop a gitignored `Spt.props` next to the csproj:
+
+```xml
+<Project>
+  <PropertyGroup>
+    <SptDir>C:\Games\spt</SptDir>
+  </PropertyGroup>
+</Project>
+```
+
+A trailing slash is optional and mixing `/` and `\` is fine. If the path doesn't point at a real SPT install, the build fails immediately with a message saying so, instead of a wall of missing-reference errors.
+
+Then build and deploy:
+
+```bash
+dotnet build -c Release
+```
+
+The DLL lands in `bin/Release/netstandard2.1/com.Landonk89.hevsuitmod.dll`. There is no post-build copy step, so copy it **and** `hevsuit.bundle` into `<SPT>/BepInEx/plugins/HEVSuitMod/` yourself.
+
 Any contributions or advice are welcome,
 hopefully some talented people who love these two games as much as I do will stumble into this project and find interest!
 

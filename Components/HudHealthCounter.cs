@@ -38,8 +38,13 @@ public class HudHealthCounter : MonoBehaviour
 
 	private void OnDestroy()
 	{
-		HealthController.HealthChangedEvent -= HealthChangedHandler;
-		GamePlayerOwner.MyPlayer.OnPlayerDeadOrUnspawn -= PlayerDeadHandler;
+		Player player = GamePlayerOwner.MyPlayer;
+		ActiveHealthController health = player?.ActiveHealthController;
+		if (health != null)
+			health.HealthChangedEvent -= HealthChangedHandler;
+
+		if (player != null)
+			player.OnPlayerDeadOrUnspawn -= PlayerDeadHandler;
 	}
 
 	private void Update()

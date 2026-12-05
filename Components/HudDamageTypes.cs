@@ -43,7 +43,9 @@ public class HudDamageTypes : MonoBehaviour
 
 	private void OnDestroy()
 	{
-		GamePlayerOwner.MyPlayer.BeingHitAction -= OnPlayerHit;
+		Player player = GamePlayerOwner.MyPlayer;
+		if (player != null)
+			player.BeingHitAction -= OnPlayerHit;
 	}
 
 	// Don't use Hud's StateUpdate, these are unique

@@ -35,7 +35,18 @@ public class HudAmmoCounter : MonoBehaviour
 
 	private void OnDestroy()
 	{
-		GamePlayerOwner.MyPlayer.HandsChangedEvent -= HandsChanged;
+		Player player = GamePlayerOwner.MyPlayer;
+		if (player != null)
+			player.HandsChangedEvent -= HandsChanged;
+
+		// HandsChanged only fires on a weapon swap. If this component is destroyed while a
+		// firearm is still held, these handlers would stay attached to the live controller.
+		if (currentHandsController is Player.FirearmController current)
+		{
+			current.OnShot -= OnShotHandler;
+			current.OnReadyToOperate -= AmmoChanged;
+			current.Weapon.GetMagazineSlot()?.OnAddOrRemoveItem -= OnMagChangedHandler;
+		}
 	}
 
 	private void Update()

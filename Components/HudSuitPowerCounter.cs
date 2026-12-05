@@ -40,8 +40,16 @@ public class HudSuitPowerCounter : MonoBehaviour
 
 	private void OnDestroy()
 	{
-		GamePlayerOwner.MyPlayer.BeingHitAction -= SuitPowerChangedHandler;
-		GamePlayerOwner.MyPlayer.Equipment.GetSlot(EquipmentSlot.TacticalVest).OnAddOrRemoveItem -= VestItemChangedHandler;
+		Player player = GamePlayerOwner.MyPlayer;
+		if (player == null)
+			return;
+
+		player.BeingHitAction -= SuitPowerChangedHandler;
+
+		// GetSlot can return null once the vest is gone; only unsubscribe if the slot exists.
+		var vestSlot = player.Equipment?.GetSlot(EquipmentSlot.TacticalVest);
+		if (vestSlot != null)
+			vestSlot.OnAddOrRemoveItem -= VestItemChangedHandler;
 	}
 
 	private void Update()

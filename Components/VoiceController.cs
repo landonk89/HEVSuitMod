@@ -80,12 +80,24 @@ public class VoiceController : MonoBehaviour
 			sentencePlayer = null;
 		}
 
-		HealthController.EffectStartedEvent -= EffectStarted;
-		HealthController.EffectRemovedEvent -= EffectRemoved;
-		HealthController.BodyPartDestroyedEvent -= BodyPartDestroyed;
-		GamePlayerOwner.MyPlayer.OnPlayerDeadOrUnspawn -= PlayerDeadHandler;
-		GamePlayerOwner.MyPlayer.HandsChangedEvent -= HandsChanged;
-		Flashlight.BatteryStateChanged -= FlashlightCritical;
+		Player player = GamePlayerOwner.MyPlayer;
+		ActiveHealthController health = player?.ActiveHealthController;
+		if (health != null)
+		{
+			health.EffectStartedEvent -= EffectStarted;
+			health.EffectRemovedEvent -= EffectRemoved;
+			health.BodyPartDestroyedEvent -= BodyPartDestroyed;
+		}
+
+		if (player != null)
+		{
+			player.OnPlayerDeadOrUnspawn -= PlayerDeadHandler;
+			player.HandsChangedEvent -= HandsChanged;
+		}
+
+		if (Flashlight != null)
+			Flashlight.BatteryStateChanged -= FlashlightCritical;
+
 		InspectChamberPatch.ChamberInspectEvent -= ChamberInspectEvent;
 		InspectWeaponPatch.WeaponInspectEvent -= WeaponInspectEvent;
 	}
@@ -256,10 +268,16 @@ public class VoiceController : MonoBehaviour
 		if (handsController is Player.FirearmController faController)
 		{
 			Player.FirearmController current = currentHandsController as Player.FirearmController;
-			current.OnShot -= OnShotHandler;
+			// Nothing was held before this (first draw of the raid), or we came from a
+			// non-firearm controller, so there is no previous OnShot subscription to drop.
+			if (current != null)
+				current.OnShot -= OnShotHandler;
 			OnShotHandler = () =>
 			{
-				if (faController.Weapon.GetCurrentMagazine()?.Count + faController.Weapon.ChamberAmmoCount == 0)
+				// GetCurrentMagazine() is nullable; without the ?? 0 the whole expression
+				// becomes null, and "null == 0" is false, so OutOfAmmo would never fire.
+				int magazineAmmo = faController.Weapon.GetCurrentMagazine()?.Count ?? 0;
+				if (magazineAmmo + faController.Weapon.ChamberAmmoCount == 0)
 					PlaySentenceById("OutOfAmmo");
 			};
 			currentHandsController = faController;
@@ -313,6 +331,10 @@ public class VoiceController : MonoBehaviour
 		if (sentencePlayer != null)
 		{
 			StopCoroutine(sentencePlayer);
+			// StopCoroutine prevents PlaySentences() from ever reaching the sentencePlayer = null
+			// at the end of its loop, so clear it here or Update() never restarts playback and the
+			// Death sentence queued below would sit in pendingSentences unplayed.
+			sentencePlayer = null;
 			pendingSentences.Clear();
 			audioSource.Stop();
 		}

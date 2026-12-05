@@ -15,6 +15,10 @@ public class MedicalController : MonoBehaviour
 	private readonly ManualLogSource log = BepInEx.Logging.Logger.CreateLogSource(typeof(MedicalController).FullName);
 	private readonly HashSet<IHealthEffect> activeEffects = [];
 
+	// The health controller we actually subscribed to in OnEnable, so OnDisable removes the
+	// handlers from the same instance even when the player is already gone at teardown.
+	private ActiveHealthController subscribedHealth;
+
 	private ActiveHealthController HealthController => GamePlayerOwner.MyPlayer.ActiveHealthController;
 
 	// TODO: In an ideal world, I would search the template id from the server
@@ -32,16 +36,28 @@ public class MedicalController : MonoBehaviour
 #pragma warning disable IDE0051
 	private void OnEnable()
 	{
-		HealthController.EffectStartedEvent += EffectStarted;
-		HealthController.EffectRemovedEvent += EffectRemoved;
-		HealthController.BodyPartDestroyedEvent += BodyPartDestroyed;
+		ActiveHealthController health = GamePlayerOwner.MyPlayer?.ActiveHealthController;
+		if (health == null)
+		{
+			log.LogWarning("OnEnable: no ActiveHealthController yet, medical automation disabled.");
+			return;
+		}
+
+		subscribedHealth = health;
+		health.EffectStartedEvent += EffectStarted;
+		health.EffectRemovedEvent += EffectRemoved;
+		health.BodyPartDestroyedEvent += BodyPartDestroyed;
 	}
 
 	private void OnDisable()
 	{
-		HealthController.EffectStartedEvent -= EffectStarted;
-		HealthController.EffectRemovedEvent -= EffectRemoved;
-		HealthController.BodyPartDestroyedEvent -= BodyPartDestroyed;
+		if (subscribedHealth == null)
+			return;
+
+		subscribedHealth.EffectStartedEvent -= EffectStarted;
+		subscribedHealth.EffectRemovedEvent -= EffectRemoved;
+		subscribedHealth.BodyPartDestroyedEvent -= BodyPartDestroyed;
+		subscribedHealth = null;
 	}
 #pragma warning restore IDE0051
 
