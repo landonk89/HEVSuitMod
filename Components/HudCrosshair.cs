@@ -1,4 +1,5 @@
 using EFT;
+using EFT.CameraControl;
 using HEVSuitMod.Types;
 using UnityEngine;
 using UnityEngine.UI;
@@ -12,7 +13,8 @@ public class HudCrosshair : MonoBehaviour
 	private HudIcon crosshair;
 	private HudIcon crosshairOnTarget;
 	private Camera camera;
-	private readonly int layerMask = LayerMaskClass.PlayerCollisionsMask + LayerMaskClass.HitColliderMask; //537136073
+	private Canvas rootCanvas;
+	private readonly int layerMask = LayersMaskController.PlayerCollisionsMask | LayersMaskController.HitColliderMask; //537136073
 
 	private HudController Hud => HEVSuitMod.Instance.HudController;
 
@@ -29,7 +31,9 @@ public class HudCrosshair : MonoBehaviour
 
 		GamePlayerOwner.MyPlayer.HandsChangedEvent += HandsChanged;
 		currentFirearm?.OnAimingChanged += AimingChanged;
-		camera = CameraClass.Instance.Camera;
+		camera = CameraManager.Instance.Camera;
+		rootCanvas = crosshair.Image.GetComponentInParent<Canvas>().rootCanvas;
+		SetEquippedState();
 	}
 
 	private void OnDestroy()
@@ -65,13 +69,31 @@ public class HudCrosshair : MonoBehaviour
 
 		// Our crosshair shows where the bullet will hit instead of being centered all the time
 		if (Physics.Raycast(currentFirearm.FireportPosition, currentFirearm.WeaponDirection, out RaycastHit hit, 1024f, layerMask))
-			crosshair.Image.rectTransform.position = camera.WorldToScreenPoint(hit.point);
+			SetCrosshairPosition(hit.point);
+		else
+			SetCrosshairPosition(currentFirearm.FireportPosition + currentFirearm.WeaponDirection * 1024f);
 
 		// If we are aiming at a player/bot, activate the 'on target' indicator
 		if (hit.collider?.GetComponentInParent<IPlayer>() != null)
 			crosshairOnTarget.Image.enabled = true;
 		else
 			crosshairOnTarget.Image.enabled = false;
+	}
+
+	// The game camera renders at a resolution scale < 1 (e.g. 67%: camPix 1707x960
+	// on a 2560x1440 display), so WorldToScreenPoint returns render target pixels,
+	// not display pixels; remap through the camera pixel rect first, then convert
+	// to canvas local units with ScreenPointToLocalPointInRectangle.
+	private void SetCrosshairPosition(Vector3 worldPoint)
+	{
+		Vector3 screen = camera.WorldToScreenPoint(worldPoint);
+		Rect pixelRect = camera.pixelRect;
+		Vector2 screenPx = new(
+			(screen.x - pixelRect.x) / pixelRect.width * Screen.width,
+			(screen.y - pixelRect.y) / pixelRect.height * Screen.height);
+		Camera canvasCamera = rootCanvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : rootCanvas.worldCamera;
+		if (RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)rootCanvas.transform, screenPx, canvasCamera, out Vector2 local))
+			crosshair.Image.rectTransform.localPosition = new Vector3(local.x, local.y, 0f);
 	}
 #pragma warning restore IDE0051
 
@@ -89,7 +111,7 @@ public class HudCrosshair : MonoBehaviour
 		{
 			faController.OnAimingChanged += AimingChanged;
 			currentFirearm = faController;
-			crosshair.Image.enabled = true;
+			SetEquippedState();
 		}
 		else
 		{
@@ -97,5 +119,22 @@ public class HudCrosshair : MonoBehaviour
 			crosshair.Image.enabled = false;
 			crosshairOnTarget.Image.enabled = false;
 		}
+	}
+
+	// Sync visibility and state to the equipped firearm's current aiming state.
+	// The OnAimingChanged event never fires for the state the weapon was already
+	// in when equipped, so without this the crosshair can get stuck faded out.
+	private void SetEquippedState()
+	{
+		if (currentFirearm == null)
+			return;
+
+		bool aiming = currentFirearm.IsAiming;
+		crosshair.Image.enabled = !aiming;
+		if (!aiming)
+			crosshair.Image.color = Color.white;
+		EHudIconState state = aiming ? EHudIconState.Inactive : EHudIconState.Active;
+		crosshair.State = state;
+		crosshairOnTarget.State = state;
 	}
 }
