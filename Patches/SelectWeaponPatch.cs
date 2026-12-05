@@ -1,3 +1,4 @@
+using EFT;
 using EFT.InputSystem;
 using HarmonyLib;
 using SPT.Reflection.Patching;
@@ -16,7 +17,7 @@ internal class SelectWeaponPatch : ModulePatch
 
 	protected override MethodBase GetTargetMethod()
 	{
-		return AccessTools.Method(typeof(Class1725), nameof(Class1725.TranslateCommand));
+		return AccessTools.Method(typeof(PlayerInputTranslator), nameof(PlayerInputTranslator.TranslateCommand));
 	}
 
 	[PatchPostfix]

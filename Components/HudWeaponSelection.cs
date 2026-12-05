@@ -1,5 +1,6 @@
 using EFT;
 using EFT.InventoryLogic;
+using EFT.Utilities;
 using HEVSuitMod.Patches;
 using HEVSuitMod.Tools;
 using System;
@@ -115,7 +116,7 @@ public class HudWeaponSelection : MonoBehaviour
 	private void OnWeaponChanged(Item weapon, WeaponSelection selection)
 	{
 		selection.name.text = weapon != null ? weapon.ShortName.Localized() : "Error";
-		selection.icon.sprite = weapon != null ? Hud.GetItemSprite(weapon, new XYCellSizeStruct(5, 2)) : CacheResourcesPopAbstractClass.Pop<Sprite>("What");
+		selection.icon.sprite = weapon != null ? Hud.GetItemSprite(weapon, new IntVec2(5, 2)) : ResourcesCache.Pop<Sprite>("What");
 	}
 
 	void Update()

@@ -1,5 +1,6 @@
 using BepInEx.Logging;
 using Comfort.Common;
+using Diz.LanguageExtensions;
 using EFT;
 using EFT.HealthSystem;
 using EFT.InventoryLogic;
@@ -12,7 +13,7 @@ namespace HEVSuitMod.Components;
 public class MedicalController : MonoBehaviour
 {
 	private readonly ManualLogSource log = BepInEx.Logging.Logger.CreateLogSource(typeof(MedicalController).FullName);
-	private readonly HashSet<IEffect> activeEffects = [];
+	private readonly HashSet<IHealthEffect> activeEffects = [];
 
 	private ActiveHealthController HealthController => GamePlayerOwner.MyPlayer.ActiveHealthController;
 
@@ -58,9 +59,9 @@ public class MedicalController : MonoBehaviour
 		}
 
 		// We need to create a stim item and add it to some stashgrid before we can call DoMedEffect
-		ItemFactoryClass itemFactory = Singleton<ItemFactoryClass>.Instance;
+		ItemFactory itemFactory = Singleton<ItemFactory>.Instance;
 		Item stim = itemFactory.GetPresetItem(injectorId);
-		GStruct154<GClass3415> addAnywhereResult = GamePlayerOwner.MyPlayer.Inventory.SortingTable.Grid.AddAnywhere(stim, EErrorHandlingType.Log);
+		OperationResult<GridAddResult> addAnywhereResult = GamePlayerOwner.MyPlayer.Inventory.SortingTable.Grid.AddAnywhere(stim, EErrorHandlingType.Log);
 		if (addAnywhereResult.Succeeded)
 		{
 			HealthController.DoMedEffect(stim, EBodyPart.Head);
@@ -83,7 +84,7 @@ public class MedicalController : MonoBehaviour
 		}
 	}
 
-	private void EffectStarted(IEffect effect)
+	private void EffectStarted(IHealthEffect effect)
 	{
 		if (activeEffects.Contains(effect))
 		{
@@ -91,7 +92,7 @@ public class MedicalController : MonoBehaviour
 			return;
 		}
 
-		// Use GetType().Name because IEffect.Type returns a GInterface name insead of the effect class name
+		// Use GetType().Name because IHealthEffect.Type returns a GInterface name insead of the effect class name
 		bool handled = false;
 		switch (effect.GetType().Name)
 		{
@@ -142,7 +143,7 @@ public class MedicalController : MonoBehaviour
 		}
 	}
 
-	public void EffectRemoved(IEffect effect)
+	public void EffectRemoved(IHealthEffect effect)
 	{
 		if (activeEffects.Remove(effect))
 			log.LogDebug($"Effect {effect.GetType().Name} removed.");

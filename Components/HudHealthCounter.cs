@@ -1,4 +1,5 @@
 using EFT;
+using EFT.Ballistics;
 using EFT.HealthSystem;
 using HEVSuitMod.Types;
 using System;
@@ -10,8 +11,8 @@ namespace HEVSuitMod.Components;
 public class HudHealthCounter : MonoBehaviour
 {
 	private readonly HudIcon[] healthIcons = new HudIcon[4]; // 3 digits[0,1,2] + icon[3]
-	private Action<EBodyPart, float, DamageInfoStruct> HealthChangedHandler;
-	private GDelegate71 PlayerDeadHandler;
+	private Action<EBodyPart, float, DamageInfo> HealthChangedHandler;
+	private OnPlayerDeadOrUnspawn PlayerDeadHandler;
 
 	private HudIcon[] HealthNumbers => [healthIcons[0], healthIcons[1], healthIcons[2]];
 	private HudController Hud => HEVSuitMod.Instance.HudController;

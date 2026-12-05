@@ -1,4 +1,5 @@
 using EFT;
+using EFT.Ballistics;
 using HEVSuitMod.Types;
 using System.Collections.Generic;
 using System.Linq;
@@ -69,7 +70,7 @@ public class HudDamageIndicators : MonoBehaviour
 	}
 #pragma warning restore IDE0051
 
-	private void OnPlayerHit(DamageInfoStruct damageInfo, EBodyPart bodyPart, float damage)
+	private void OnPlayerHit(DamageInfo damageInfo, EBodyPart bodyPart, float damage)
 	{
 		Vector3 lookDir = GamePlayerOwner.MyPlayer.LookDirection.normalized;
 		Vector3 localDir = Quaternion.Inverse(Quaternion.LookRotation(lookDir)) * -damageInfo.Direction;

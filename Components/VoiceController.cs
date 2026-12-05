@@ -24,11 +24,11 @@ public class VoiceController : MonoBehaviour
 	public Coroutine sentencePlayer;
 	private List<HEVSentence> allSentences;
 	public readonly List<HEVSentence> pendingSentences = [];
-	private readonly HashSet<IEffect> activeEffects = [];
+	private readonly HashSet<IHealthEffect> activeEffects = [];
 	private IHandsController currentHandsController;
 
 	private Action OnShotHandler;
-	private GDelegate71 PlayerDeadHandler; // TODO: TEST! Was GDelegate70
+	private OnPlayerDeadOrUnspawn PlayerDeadHandler; // TODO: TEST! Was GDelegate70
 
 	private AssetBundle Assets => HEVSuitMod.Instance.Assets;
 	private Flashlight Flashlight => HEVSuitMod.Instance.Flashlight;
@@ -329,7 +329,7 @@ public class VoiceController : MonoBehaviour
 			PlaySentenceById("GiveMorphine");
 	}
 
-	private void EffectStarted(IEffect effect)
+	private void EffectStarted(IHealthEffect effect)
 	{
 		if (activeEffects.Contains(effect))
 		{
@@ -337,7 +337,7 @@ public class VoiceController : MonoBehaviour
 			return;
 		}
 
-		// Use GetType().Name because IEffect.Type returns a GInterface name instead of the effect class name
+		// Use GetType().Name because IHealthEffect.Type returns a GInterface name instead of the effect class name
 		bool handled = false;
 		switch (effect.GetType().Name)
 		{
@@ -407,7 +407,7 @@ public class VoiceController : MonoBehaviour
 		}
 	}
 
-	private void EffectRemoved(IEffect effect)
+	private void EffectRemoved(IHealthEffect effect)
 	{
 		if (activeEffects.Remove(effect))
 			log.LogDebug($"Effect {effect.GetType().Name} removed.");

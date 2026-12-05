@@ -1,3 +1,4 @@
+using EFT;
 using EFT.InventoryLogic;
 using HarmonyLib;
 using SPT.Reflection.Patching;
@@ -15,7 +16,7 @@ internal class PickupLootPatch : ModulePatch
 
 	protected override MethodBase GetTargetMethod()
 	{
-		return AccessTools.Method(typeof(GetActionsClass), nameof(GetActionsClass.smethod_10));
+		return AccessTools.Method(typeof(InteractionContextHelper), nameof(InteractionContextHelper.smethod_10));
 	}
 
 	[PatchPostfix]

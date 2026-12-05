@@ -1,4 +1,5 @@
 using EFT;
+using EFT.Ballistics;
 using HEVSuitMod.Types;
 using System.Collections.Generic;
 using System.Linq;
@@ -48,7 +49,6 @@ public class HudDamageTypes : MonoBehaviour
 	// Don't use Hud's StateUpdate, these are unique
 	private void Update()
 	{
-		// Unique State update, don't use HudController IconUpdate
 		if (activeIcons.Count == 0)
 			return;
 
@@ -65,7 +65,7 @@ public class HudDamageTypes : MonoBehaviour
 	}
 #pragma warning restore IDE0051
 
-	private void OnPlayerHit(DamageInfoStruct damageInfo, EBodyPart part, float amount)
+	private void OnPlayerHit(DamageInfo damageInfo, EBodyPart part, float amount)
 	{
 		Sprite icon = null;
 		switch (damageInfo.DamageType)
