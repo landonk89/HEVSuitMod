@@ -12,6 +12,23 @@
     <RepositoryUrl>https://github.com/landonk89/HEVSuitMod</RepositoryUrl>
   </PropertyGroup>
 
+  <!-- Per-machine SPT install path. Reference DLLs are deliberately NOT committed
+       to this repo (copyright); they are read straight from the game install.
+       Override without editing this file, in order of precedence:
+         -p:SptDir='C:\Games\spt'   on the command line (global property, wins all)
+         Spt.props next to this project (gitignored)
+         SPT_DIR environment variable
+         the default below
+       A trailing slash is optional; mixing / and \ is fine. -->
+  <Import Project="Spt.props" Condition="Exists('Spt.props')" />
+
+  <PropertyGroup>
+    <SptDir Condition="'$(SptDir)' == '' and '$(SPT_DIR)' != ''">$(SPT_DIR)</SptDir>
+    <SptDir Condition="'$(SptDir)' == ''">/mnt/Secondary/Games/spt</SptDir>
+    <GameManagedDir>$(SptDir)/EscapeFromTarkov_Data/Managed/</GameManagedDir>
+    <SptPluginDir>$(SptDir)/BepInEx/plugins/spt/</SptPluginDir>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="BepInEx.Analyzers" Version="1.*" PrivateAssets="all" />
     <PackageReference Include="BepInEx.Core" Version="5.*" />
@@ -25,44 +42,53 @@
 
   <ItemGroup>
     <Reference Include="Assembly-CSharp">
-      <HintPath>References\Assembly-CSharp.dll</HintPath>
+      <HintPath>$(GameManagedDir)Assembly-CSharp.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="bsg.console.core">
-      <HintPath>References\bsg.console.core.dll</HintPath>
+      <HintPath>$(GameManagedDir)bsg.console.core.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="Comfort">
-      <HintPath>References\Comfort.dll</HintPath>
+      <HintPath>$(GameManagedDir)Comfort.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="ItemComponent.Types">
-      <HintPath>References\ItemComponent.Types.dll</HintPath>
+      <HintPath>$(GameManagedDir)ItemComponent.Types.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="ItemTemplate.Types">
-      <HintPath>References\ItemTemplate.Types.dll</HintPath>
+      <HintPath>$(GameManagedDir)ItemTemplate.Types.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="Sirenix.Serialization">
-      <HintPath>References\Sirenix.Serialization.dll</HintPath>
+      <HintPath>$(GameManagedDir)Sirenix.Serialization.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="spt-reflection">
-      <HintPath>References\spt-reflection.dll</HintPath>
+      <HintPath>$(SptPluginDir)spt-reflection.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="Unity.TextMeshPro">
-      <HintPath>References\Unity.TextMeshPro.dll</HintPath>
+      <HintPath>$(GameManagedDir)Unity.TextMeshPro.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.UI">
-      <HintPath>References\UnityEngine.UI.dll</HintPath>
+      <HintPath>$(GameManagedDir)UnityEngine.UI.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.CoreModule">
-      <HintPath>References\UnityEngine.CoreModule.dll</HintPath>
+      <HintPath>$(GameManagedDir)UnityEngine.CoreModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
   </ItemGroup>
+
+  <!-- Fail with an actionable message instead of a wall of CS0006 / CS0246 when
+       SptDir does not point at a real SPT install. -->
+  <Target Name="CheckSptInstall" BeforeTargets="ResolveReferences">
+    <Error Condition="!Exists('$(GameManagedDir)Assembly-CSharp.dll')"
+           Text="Game assemblies not found under '$(GameManagedDir)'. Reference DLLs are no longer committed to this repo; point SptDir at your SPT install with -p:SptDir='C:\Games\spt', an SPT_DIR environment variable, or a gitignored Spt.props next to this project." />
+    <Error Condition="!Exists('$(SptPluginDir)spt-reflection.dll')"
+           Text="spt-reflection.dll not found under '$(SptPluginDir)'. Point SptDir at your SPT install (see HEVSuitMod.csproj)." />
+  </Target>
 </Project>

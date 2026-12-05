@@ -361,3 +361,12 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# Agent instruction file (local only)
+AGENTS.md
+Analysis.md
+
+# Game assemblies are not redistributable - resolved from the SPT install instead
+References/
+# Per-machine SptDir override (see HEVSuitMod.csproj)
+Spt.props
