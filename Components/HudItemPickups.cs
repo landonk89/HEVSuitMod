@@ -13,6 +13,7 @@ public class HudItemPickups : MonoBehaviour
 	//private readonly ManualLogSource log = BepInEx.Logging.Logger.CreateLogSource(typeof(HudItemPickups).FullName);
 	private Transform iconArea;
 	private readonly List<HudIcon> activeIcons = [];
+	private readonly List<(HudIcon icon, Item item)> pendingIcons = [];
 	private HudController Hud => HEVSuitMod.Instance.HudController;
 
 #pragma warning disable IDE0051
@@ -31,6 +32,18 @@ public class HudItemPickups : MonoBehaviour
 		if (activeIcons.Count > 0)
 			Hud.IconUpdate([.. activeIcons]); // Handle normally until inactive
 
+		// First pickup of an item kicks off async icon generation; fill in the sprite when ready
+		foreach ((HudIcon icon, Item item) in pendingIcons.ToArray()) // Copy so we don't modify mid iteration
+		{
+			Sprite ready = Hud.GetItemSprite(item, new(1, 1));
+			if (ready == null)
+				continue;
+
+			icon.Image.sprite = ready;
+			icon.Image.enabled = true;
+			pendingIcons.Remove((icon, item));
+		}
+
 		// Idle for a sec and fade away once inactive
 		foreach (HudIcon icon in activeIcons.ToArray()) // Copy so we don't modify mid iteration
 		{
@@ -45,6 +58,7 @@ public class HudItemPickups : MonoBehaviour
 				if (t >= 1f)
 				{
 					activeIcons.Remove(icon);
+					pendingIcons.RemoveAll(p => p.icon == icon);
 					Destroy(icon.Image.gameObject);
 				}
 			}
@@ -64,14 +78,20 @@ public class HudItemPickups : MonoBehaviour
 		Image iconImage = iconObj.AddComponent<Image>();
 		iconImage.preserveAspect = true;
 		iconImage.sprite = Hud.GetItemSprite(item, new(1, 1));
+		iconImage.enabled = iconImage.sprite != null; // Sprite may still be generating, Update() fills it in
 		iconImage.color = Hud.hudColorActive;
 		HudIcon icon = new(iconImage, transitionTime: HudController.NOTIFY_FLASH_TIME, state: EHudIconState.Deactivate); // Starts bright, fades to normal
 		activeIcons.Add(icon);
 
+		if (iconImage.sprite == null)
+			pendingIcons.Add((icon, item));
+
 		if (activeIcons.Count > HudController.MAX_NOTIFY_ICONS)
 		{
-			Destroy(activeIcons[0].Image.gameObject);
+			HudIcon oldest = activeIcons[0];
+			Destroy(oldest.Image.gameObject);
 			activeIcons.RemoveAt(0);
+			pendingIcons.RemoveAll(p => p.icon == oldest);
 		}
 	}
 }
