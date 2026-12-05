@@ -2,6 +2,8 @@ using BepInEx.Logging;
 using Comfort.Common;
 using EFT;
 using EFT.InventoryLogic;
+using EFT.UI.Screens;
+using EFT.Utilities;
 using HEVSuitMod.Types;
 using System.Collections.Generic;
 using UnityEngine;
@@ -40,6 +42,9 @@ public class HudController : MonoBehaviour
 	HudSuitPowerCounter hudSuitPowerCounter;
 	HudItemPickups hudItemPickups;
 	HudCrosshair hudCrosshair;
+
+	private bool inventoryOpen;
+	private bool menuShown;
 
 	public GameObject Hud { get; private set; }
 	private AssetBundle Assets => HEVSuitMod.Instance.Assets;
@@ -84,6 +89,18 @@ public class HudController : MonoBehaviour
 		Destroy(hudItemPickups);
 		Destroy(hudCrosshair);
 	}
+
+	private void Update()
+	{
+		// The game's ESC menu is an EftScreen; the screen manager's current base screen controller
+		// is non-null exactly while a menu screen is open, and null during normal gameplay.
+		bool menu = EftScreenManager.Instance.CurrentBaseScreenController != null;
+		if (menu == menuShown)
+			return;
+
+		menuShown = menu;
+		UpdateHudVisibility();
+	}
 #pragma warning restore IDE0051
 
 	private void OnInventoryOpened(Player player, bool closing)
@@ -91,7 +108,16 @@ public class HudController : MonoBehaviour
 		if (player != GamePlayerOwner.MyPlayer)
 			return;
 
-		Hud.SetActive(!closing);
+		inventoryOpen = !closing;
+		UpdateHudVisibility();
+	}
+
+	/// <summary>
+	/// Keeps the HUD hidden while the game's inventory or a menu screen (ESC) is open.
+	/// </summary>
+	private void UpdateHudVisibility()
+	{
+		Hud?.SetActive(!inventoryOpen && !menuShown);
 	}
 
 	/// <summary>
@@ -256,19 +282,21 @@ public class HudController : MonoBehaviour
 	/// <summary>
 	/// Get a brightened greyscale hud sprite for a given item that will be colorized by code or in the hud prefab
 	/// </summary>
+	/// <remarks>The game generates item icons asynchronously; the first call kicks generation off and
+	/// later calls return the sprite once it exists. Callers should retry per frame until non-null.</remarks>
 	/// <param name="item"></param>
-	/// <returns></returns>
-	public Sprite GetItemSprite(Item item, XYCellSizeStruct gridSize)
+	/// <returns>The generated sprite, or null while the game is still generating the item icon.</returns>
+	public Sprite GetItemSprite(Item item, IntVec2 gridSize)
 	{
 		if (item == null)
-			return CacheResourcesPopAbstractClass.Pop<Sprite>("What");
+			return ResourcesCache.Pop<Sprite>("What");
 
 		if (spriteCache.TryGetValue(item, out Sprite cachedSprite))
 			return cachedSprite;
 
-		GClass929 generatedImage = Singleton<GClass926>.Instance.GetItemIcon(item, gridSize);
-		if (generatedImage == null || generatedImage.Sprite == null)
-			return CacheResourcesPopAbstractClass.Pop<Sprite>("What");
+		ItemIcon generatedImage = Singleton<ItemIconCreator>.Instance.GetItemIcon(item, gridSize);
+		if (generatedImage?.Sprite == null)
+			return null; // Icon is still being generated asynchronously, retry next frame
 
 		Texture2D tex = Instantiate(generatedImage.Sprite.texture);
 		Color[] pixels = tex.GetPixels();
