@@ -24,10 +24,13 @@ Features: HEV voice announcements, a Half-Life-style HUD (suit power, health, am
 
 ## Tarkov decompilation reference
 
-Decompiled Tarkov game code is available at:
+Sibling source checkouts live under a **source root** — the directory that contains this repo.
+Every path below is relative to it.
+
+Decompiled Tarkov game code:
 
 ```
-/home/landon/Documents/source/TarkovDecomp/
+<source-root>/TarkovDecomp/
 ```
 
 Use it to look up real signatures and behavior of any EFT/Unity type this mod patches or calls — don't guess API shapes, read the decompile.
@@ -39,10 +42,10 @@ Use it to look up real signatures and behavior of any EFT/Unity type this mod pa
 
 ## SPT server source reference
 
-The SPT **server** is checked out at:
+The SPT **server**:
 
 ```
-/home/landon/Documents/source/server-csharp/
+<source-root>/server-csharp/
 ```
 
 Consult it whenever a **server-side** question comes up — what the server validates or rejects, what a request must contain, and how it computes a result (profiles, traders, hideout, raids, insurance, quest logic). Read it here rather than guessing, the same way the client decompile above is the source of truth for client behavior.
