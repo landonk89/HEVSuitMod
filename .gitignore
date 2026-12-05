@@ -362,8 +362,7 @@ MigrationBackup/
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
 
-# Agent instruction file (local only)
-AGENTS.md
+# Local review scratch; AGENTS.md is shared with the repo
 Analysis.md
 
 # Game assemblies are not redistributable - resolved from the SPT install instead
