@@ -22,17 +22,20 @@ public class SentenceParser
 	public readonly List<HEVSentence> allSentences = [];
 	private string workingDirectory = DEFAULT_DIRECTORY;
 
-	private AssetBundle Assets => HEVSuitMod.Instance.Assets;
+	private readonly AssetBundle assets;
 
-	public SentenceParser()
+	// The bundle is passed in rather than read from HEVSuitMod.Instance: the parser is
+	// built in Awake() before the singleton is published, so Instance would still be null.
+	public SentenceParser(AssetBundle assets)
 	{
-		allFiles = [..Assets.GetAllAssetNames()];
+		this.assets = assets;
+		allFiles = [..assets.GetAllAssetNames()];
 		ParseAllSentences();
 	}
 
 	public void ParseAllSentences()
 	{
-		TextAsset hevSentencesFile = Assets.LoadAsset<TextAsset>(SENTENCES_FILE);
+		TextAsset hevSentencesFile = assets.LoadAsset<TextAsset>(SENTENCES_FILE);
 		if (hevSentencesFile == null)
 		{
 			log.LogError("Failed to load sentences!!");
@@ -199,7 +202,15 @@ public class SentenceParser
 				continue;
 			}
 
-			var clipAsset = Assets.LoadAsset<AudioClip>(allFiles[assetIndex]);
+			var clipAsset = assets.LoadAsset<AudioClip>(allFiles[assetIndex]);
+			if (clipAsset == null)
+			{
+				// The name exists in the bundle but isn't an AudioClip; skip it instead of
+				// playing a null clip later.
+				log.LogWarning($"Asset '{allFiles[assetIndex]}' is not an AudioClip; skipping.");
+				continue;
+			}
+
 			clips.Add(new HEVAudioClip(clipAsset, loops, interval, pitch, volume, delay));
 		}
 		return new HEVSentence(firstToken.ToString(), clips);

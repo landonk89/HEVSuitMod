@@ -42,14 +42,13 @@ public class HEVSuitMod : BaseUnityPlugin
 			Destroy(this);
 			return;
 		}
-		else
-			Instance = this;
 
 		Logger.LogInfo($"Plugin {PluginInfo.PLUGIN_NAME} is loaded!");
 		Assets = AssetBundle.LoadFromFile(bundlePath);
 		if (Assets == null)
 		{
 			Logger.LogFatal($"Couldn't load assetbundle, please reinstall {PluginInfo.PLUGIN_NAME}");
+			Destroy(this);
 			return;
 		}
 
@@ -97,7 +96,7 @@ public class HEVSuitMod : BaseUnityPlugin
 		);
 
 		// Parse sentences file for the voicecontroller.
-		SentenceParser = new SentenceParser();
+		SentenceParser = new SentenceParser(Assets);
 
 		// Enable patches
 		new GameStartedPatch().Enable();
@@ -106,10 +105,15 @@ public class HEVSuitMod : BaseUnityPlugin
 		new InspectChamberPatch().Enable();
 		new SelectWeaponPatch().Enable();
 		new PickupLootPatch().Enable();
+		new BodyPartProtectionPatch().Enable();
 		new PlayerKillPatch().Enable();
 
 		// Register console commands
 		ConsoleScreen.Processor.RegisterCommand<ImpulseCommand>();
+
+		// Only publish the singleton once everything above has succeeded, so a failed
+		// load can never leave a non-null Instance with null Assets behind.
+		Instance = this;
 	}
 
 #if DEBUG
