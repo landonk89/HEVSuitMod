@@ -32,8 +32,8 @@ public class HudController : MonoBehaviour
 	public readonly Color hudColorCriticalActive = new(1f, 0f, 0f, 1f); // Brighter red
 	public readonly Color damageIndicatorColor = new(1f, 1f, 1f, 0.6f); // Slightly transparent
 
-	protected readonly Dictionary<Item, Sprite> spriteCache = [];
-	protected readonly Sprite[] numberSprites = new Sprite[11]; // 0-9 plus a blank one
+	private readonly Dictionary<Item, Sprite> spriteCache = [];
+	private readonly Sprite[] numberSprites = new Sprite[11]; // 0-9 plus a blank one
 	// Items whose icon generation has been kicked off but hasn't produced a sprite yet, mapped to the time of
 	// their first request. After ITEM_ICON_TIMEOUT without a sprite, GetItemSprite gives up and returns the
 	// "What" placeholder instead of null forever.
