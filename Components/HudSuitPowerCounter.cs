@@ -87,10 +87,10 @@ public class HudSuitPowerCounter : MonoBehaviour
 			return;
 		}
 
-		int normalized = Mathf.CeilToInt(currentDurability / maxDurability * 100f);
+		int normalized = Mathf.FloorToInt(currentDurability / maxDurability * 100f);
 		SuitFull.Image.fillAmount = normalized / 100f;
 		Hud.IconSetDigits(SuitNumbers, normalized);
-		if (damageInfo?.DidArmorDamage < 0.01)
+		if (damageInfo == null || damageInfo.Value.DidArmorDamage < 0.01)
 			return; // Don't highlight unless it was noticeable
 
 		// HL1 doesn't set suit to red, TODO: check hl1 code to confirm
