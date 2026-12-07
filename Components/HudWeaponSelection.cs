@@ -1,3 +1,4 @@
+using Comfort.Common;
 using EFT;
 using EFT.InventoryLogic;
 using EFT.Utilities;
@@ -38,7 +39,7 @@ public class HudWeaponSelection : MonoBehaviour
 
 	//private readonly ManualLogSource log = BepInEx.Logging.Logger.CreateLogSource(typeof(HudWeaponSelection).FullName);
 	private GameObject weaponSelectionUI;
-	private AudioSource audioSource;
+	private AudioClip selectClip;
 	private readonly WeaponSelection[] weapons = new WeaponSelection[NUM_WEAPONS];
 	private float activeTimer = 0f;
 	// Weapons whose HUD icons the game is still generating; Update() retries them each frame until
@@ -74,10 +75,7 @@ public class HudWeaponSelection : MonoBehaviour
 		SecondaryChangedHandler = (item) => OnWeaponChanged(item, weapons[(int)EItemSlot.Secondary]);
 		ScabbardChangedHandler = (item) => OnWeaponChanged(item, weapons[(int)EItemSlot.Scabbard]);
 
-		audioSource = GetComponent<AudioSource>();
-		audioSource.volume = 0.5f;
-		audioSource.playOnAwake = false;
-		audioSource.clip = Assets.LoadAsset<AudioClip>("Assets/sounds/fx/wpn_moveselect.wav");
+		selectClip = Assets.LoadAsset<AudioClip>("Assets/sounds/fx/wpn_moveselect.wav");
 		weaponSelectionUI = transform.Find("WeaponSelection").gameObject;
 		var allTransforms = weaponSelectionUI.GetComponentsInChildren<Transform>(true).ToDictionary(t => t.GetRelativePath(weaponSelectionUI.transform), t => t);
 		for (int i = 0; i < NUM_WEAPONS; i++)
@@ -151,7 +149,8 @@ public class HudWeaponSelection : MonoBehaviour
 	private void SelectWeapon(EItemSlot index)
 	{
 		weaponSelectionUI.SetActive(true);
-		audioSource.Play();
+		BetterAudio audio = Singleton<BetterAudio>.Instance;
+		audio.PlayNonspatial(selectClip, BetterAudio.AudioSourceGroupType.Character, 0f, 0.5f, audio.ClientPlayerMovementMixer);
 		activeTimer = DISPLAY_TIME;
 		for (int i = 0; i < NUM_WEAPONS; i++)
 		{

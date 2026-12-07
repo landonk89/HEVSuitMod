@@ -1,3 +1,4 @@
+using Comfort.Common;
 using EFT;
 using System;
 using UnityEngine;
@@ -22,7 +23,7 @@ public class Flashlight : MonoBehaviour
 
 	//private readonly ManualLogSource log = BepInEx.Logging.Logger.CreateLogSource(typeof(Flashlight).FullName);
 	private Light lightSource;
-	private AudioSource audioSource; // TODO: use BetterAudio
+	private AudioClip toggleClip;
 	private bool batteryCritical = false;
 	private float batteryLevel = 1f; // 0..1
 	private EState state = EState.OffCharged;
@@ -38,8 +39,7 @@ public class Flashlight : MonoBehaviour
 	private void Awake()
 	{
 		flashlight = new("FlashlightContainer");
-		audioSource = flashlight.AddComponent<AudioSource>();
-		audioSource.clip = Assets.LoadAsset<AudioClip>("Assets/sounds/flashlight.wav");
+		toggleClip = Assets.LoadAsset<AudioClip>("Assets/sounds/flashlight.wav");
 		lightSource = flashlight.AddComponent<Light>();
 	}
 
@@ -138,6 +138,7 @@ public class Flashlight : MonoBehaviour
 				break;
 		}
 
-		audioSource.Play();
+		BetterAudio audio = Singleton<BetterAudio>.Instance;
+		audio.PlayNonspatial(toggleClip, BetterAudio.AudioSourceGroupType.Character, 0f, 1f, audio.ClientPlayerMovementMixer);
 	}
 }

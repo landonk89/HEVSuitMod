@@ -20,7 +20,8 @@ namespace HEVSuitMod.Components;
 public class VoiceController : MonoBehaviour
 {
 	private readonly ManualLogSource log = BepInEx.Logging.Logger.CreateLogSource(typeof(VoiceController).FullName);
-	private AudioSource audioSource;
+	private const int VOICE_ROLLOFF = 15; // Max audible distance (m); the source is always at the player's position, so this never culls
+	private BetterSource currentVoiceSource;
 	public Coroutine sentencePlayer;
 	private List<HEVSentence> allSentences;
 	public readonly List<HEVSentence> pendingSentences = [];
@@ -39,7 +40,6 @@ public class VoiceController : MonoBehaviour
 	private void Awake()
 	{
 		PlayerDeadHandler = (_) => PlayerDied();
-		audioSource = gameObject.AddComponent<AudioSource>();
 		allSentences = HEVSuitMod.Instance.SentenceParser.allSentences;
 	}
 
@@ -74,7 +74,7 @@ public class VoiceController : MonoBehaviour
 	{
 		if (sentencePlayer != null)
 		{
-			audioSource.Stop();
+			currentVoiceSource?.Stop();
 			pendingSentences.Clear();
 			StopAllCoroutines();
 			sentencePlayer = null;
@@ -111,17 +111,20 @@ public class VoiceController : MonoBehaviour
 			HEVSentence sentence = pendingSentences[0];
 			foreach (HEVAudioClip clip in sentence.Clips)
 			{
-				audioSource.clip = clip.Clip;
-				audioSource.pitch = clip.Pitch;
-				audioSource.volume = clip.Volume;
-
 				yield return new WaitForSeconds(clip.Delay);
 				for (int i = 0; i < clip.Loops; i++)
 				{
-					audioSource.Play();
-					// TODO: Look into BetterAudio
-					//Singleton<BetterAudio>.Instance.PlayAtPoint(GamePlayerOwner.MyPlayer.Position, audioSource.clip, CameraClass.Instance.Distance(GamePlayerOwner.MyPlayer.Position), BetterAudio.AudioSourceGroupType.Character, 15, 1f, EOcclusionTest.Fast);
-					yield return new WaitForSeconds(audioSource.clip.length + clip.Interval);
+					BetterAudio audio = Singleton<BetterAudio>.Instance;
+					currentVoiceSource = audio.PlayAtPoint(
+						GamePlayerOwner.MyPlayer.Position,
+						clip.Clip,
+						BetterAudio.AudioSourceGroupType.Speech,
+						VOICE_ROLLOFF,
+						clip.Volume,
+						EOcclusionTest.None,
+						audio.ClientPlayerSpeechMixer);
+					currentVoiceSource?.SetPitch(clip.Pitch);
+					yield return new WaitForSeconds(clip.Clip.length + clip.Interval);
 				}
 			}
 			pendingSentences.RemoveAt(0);
@@ -336,7 +339,7 @@ public class VoiceController : MonoBehaviour
 			// Death sentence queued below would sit in pendingSentences unplayed.
 			sentencePlayer = null;
 			pendingSentences.Clear();
-			audioSource.Stop();
+			currentVoiceSource?.Stop();
 		}
 		PlaySentenceById("Death");
 	}
