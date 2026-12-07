@@ -20,8 +20,13 @@ internal class PickupLootPatch : ModulePatch
 	}
 
 	[PatchPostfix]
-	private static void Postfix(ref Item rootItem)
+	private static void Postfix(ref Item rootItem, Player owner)
 	{
+		// smethod_10 runs for any owner, bots included; the HUD should only react to
+		// the local player's pickups.
+		if (owner != GamePlayerOwner.MyPlayer)
+			return;
+
 		if (rootItem != null)
 			PickupLootEvent?.Invoke(rootItem);
 	}
