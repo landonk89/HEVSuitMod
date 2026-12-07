@@ -104,7 +104,7 @@ public class HudAmmoCounter : MonoBehaviour
 		int maxAmmo = weapon.Chambers.Length + weapon.GetMaxMagazineCount();
 		int ammoCount = weapon.ChamberAmmoCount + weapon.GetCurrentMagazineCount();
 		lastAmmoCount = ammoCount;
-		float ammoRatio = (float)ammoCount / maxAmmo;
+		float ammoRatio = maxAmmo > 0 ? (float)ammoCount / maxAmmo : 0f;
 		bool critical = ammoRatio <= HudController.AMMO_RATIO_CRITICAL;
 		log.LogDebug($"AmmoChanged: maxAmmo {maxAmmo}, ammoCount {ammoCount}, ammoRatio {ammoRatio}");
 		Hud.IconSetDigits(AmmoNumbers, ammoCount);
