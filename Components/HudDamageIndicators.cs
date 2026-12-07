@@ -86,6 +86,22 @@ public class HudDamageIndicators : MonoBehaviour
 		Vector3 lookDir = GamePlayerOwner.MyPlayer.LookDirection.normalized;
 		Vector3 localDir = Quaternion.Inverse(Quaternion.LookRotation(lookDir)) * -damageInfo.Direction;
 		localDir.y = 0;
+
+		// No usable direction (zero vector — e.g. damage with no directional source): flash all
+		// four indicators like Half-Life does instead of defaulting to front. The magnitude
+		// check is NaN-safe too; NaN would otherwise index Directions out of range below.
+		float sqrMagnitude = localDir.sqrMagnitude;
+		if (!float.IsFinite(sqrMagnitude) || sqrMagnitude <= 0f)
+		{
+			foreach (HudIcon indicator in indicators)
+			{
+				indicator.Timer = 0f; // In case it's already active, reset Timer
+				indicator.State = EHudIconState.Active;
+			}
+
+			return;
+		}
+
 		localDir.Normalize();
 
 		// Get angle in degrees (0 = front, 90 = right, 180 = back, 270 = left)
