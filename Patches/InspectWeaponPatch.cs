@@ -19,7 +19,7 @@ internal class InspectWeaponPatch : ModulePatch
 	}
 
 	[PatchPrefix]
-	private static void PostFix(Player.FirearmController __instance)
+	private static void Prefix(Player.FirearmController __instance)
 	{
 		if (GamePlayerOwner.MyPlayer?.HandsController == __instance)
 			WeaponInspectEvent?.Invoke();
