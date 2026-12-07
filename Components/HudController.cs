@@ -22,6 +22,8 @@ public class HudController : MonoBehaviour
 	public const float ACTIVATE_TIME = 0.25f;
 	public const float FADE_TIME = 0.5f;
 	public const float FLASH_TIME = 1f;
+	// Seconds to wait for an asynchronously generated item icon before falling back to the "What" placeholder
+	private const float ITEM_ICON_TIMEOUT = 3f;
 
 	private readonly ManualLogSource log = BepInEx.Logging.Logger.CreateLogSource(typeof(HudController).FullName);
 	public readonly Color hudColor = new(1f, 0.627f, 0f, 0.4f); // Matches 'RGB_YELLOWISH' and 'MIN_ALPHA' from hl1\cl_dll\hud.h
@@ -32,6 +34,10 @@ public class HudController : MonoBehaviour
 
 	protected readonly Dictionary<Item, Sprite> spriteCache = [];
 	protected readonly Sprite[] numberSprites = new Sprite[11]; // 0-9 plus a blank one
+	// Items whose icon generation has been kicked off but hasn't produced a sprite yet, mapped to the time of
+	// their first request. After ITEM_ICON_TIMEOUT without a sprite, GetItemSprite gives up and returns the
+	// "What" placeholder instead of null forever.
+	private readonly Dictionary<Item, float> pendingIconRequests = [];
 
 	HudWeaponSelection hudWeaponSelection;
 	HudDamageIndicators hudDamageIndicators;
@@ -96,6 +102,22 @@ public class HudController : MonoBehaviour
 		// components left the prefab root orphaned in the scene, one more per raid.
 		if (Hud != null)
 			Destroy(Hud);
+
+		// GetItemSprite instantiates a native texture per unique item and wraps it in a Sprite.
+		// Unity does not reclaim these automatically, so destroy them with the HUD or they
+		// leak one set of textures per raid. Shared assets (numberSprites, bundle sprites)
+		// are intentionally left alone.
+		foreach (Sprite sprite in spriteCache.Values)
+		{
+			if (sprite == null)
+				continue;
+
+			Texture2D texture = sprite.texture;
+			Destroy(sprite);
+			if (texture != null)
+				Destroy(texture);
+		}
+		spriteCache.Clear();
 	}
 
 	private void Update()
@@ -291,9 +313,12 @@ public class HudController : MonoBehaviour
 	/// Get a brightened greyscale hud sprite for a given item that will be colorized by code or in the hud prefab
 	/// </summary>
 	/// <remarks>The game generates item icons asynchronously; the first call kicks generation off and
-	/// later calls return the sprite once it exists. Callers should retry per frame until non-null.</remarks>
+	/// later calls return the sprite once it exists. Callers should retry per frame until non-null. If
+	/// generation hasn't produced a sprite within ITEM_ICON_TIMEOUT seconds of the first request, the
+	/// "What" placeholder is returned instead.</remarks>
 	/// <param name="item"></param>
-	/// <returns>The generated sprite, or null while the game is still generating the item icon.</returns>
+	/// <returns>The generated sprite, null while the game is still generating the item icon, or the
+	/// "What" placeholder if generation timed out.</returns>
 	public Sprite GetItemSprite(Item item, IntVec2 gridSize)
 	{
 		if (item == null)
@@ -302,9 +327,23 @@ public class HudController : MonoBehaviour
 		if (spriteCache.TryGetValue(item, out Sprite cachedSprite))
 			return cachedSprite;
 
+		if (!pendingIconRequests.TryGetValue(item, out float requestedAt))
+		{
+			pendingIconRequests[item] = Time.time;
+		}
+		else if (Time.time - requestedAt >= ITEM_ICON_TIMEOUT)
+		{
+			// Generation is taking too long; stop retrying and show the placeholder. A later request for
+			// the same item starts a fresh timeout window.
+			pendingIconRequests.Remove(item);
+			return ResourcesCache.Pop<Sprite>("What");
+		}
+
 		ItemIcon generatedImage = Singleton<ItemIconCreator>.Instance.GetItemIcon(item, gridSize);
 		if (generatedImage?.Sprite == null)
 			return null; // Icon is still being generated asynchronously, retry next frame
+
+		pendingIconRequests.Remove(item);
 
 		Texture2D tex = Instantiate(generatedImage.Sprite.texture);
 		Color[] pixels = tex.GetPixels();

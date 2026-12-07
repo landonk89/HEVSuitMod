@@ -41,6 +41,9 @@ public class HudWeaponSelection : MonoBehaviour
 	private AudioSource audioSource;
 	private readonly WeaponSelection[] weapons = new WeaponSelection[NUM_WEAPONS];
 	private float activeTimer = 0f;
+	// Weapons whose HUD icons the game is still generating; Update() retries them each frame until
+	// GetItemSprite returns the sprite or its timeout falls back to the "What" placeholder.
+	private readonly List<(Item weapon, WeaponSelection selection)> pendingIcons = [];
 
 	private Action<Item> HolsterChangedHandler;
 	private Action<Item> PrimaryChangedHandler;
@@ -116,7 +119,12 @@ public class HudWeaponSelection : MonoBehaviour
 	private void OnWeaponChanged(Item weapon, WeaponSelection selection)
 	{
 		selection.name.text = weapon != null ? weapon.ShortName.Localized() : "Error";
-		selection.icon.sprite = weapon != null ? Hud.GetItemSprite(weapon, new IntVec2(5, 2)) : ResourcesCache.Pop<Sprite>("What");
+		pendingIcons.RemoveAll(p => p.selection == selection); // Slot changed again; drop any stale icon retry
+		Sprite sprite = weapon != null ? Hud.GetItemSprite(weapon, new IntVec2(5, 2)) : ResourcesCache.Pop<Sprite>("What");
+		if (sprite != null)
+			selection.icon.sprite = sprite;
+		else
+			pendingIcons.Add((weapon, selection)); // Icon still generating; Update() will fill it in
 	}
 
 	void Update()
@@ -126,6 +134,16 @@ public class HudWeaponSelection : MonoBehaviour
 			activeTimer -= Time.deltaTime;
 			if (activeTimer <= 0f)
 				weaponSelectionUI.SetActive(false);
+		}
+
+		for (int i = pendingIcons.Count - 1; i >= 0; i--)
+		{
+			Sprite ready = Hud.GetItemSprite(pendingIcons[i].weapon, new IntVec2(5, 2));
+			if (ready == null)
+				continue;
+
+			pendingIcons[i].selection.icon.sprite = ready;
+			pendingIcons.RemoveAt(i);
 		}
 	}
 #pragma warning restore IDE0051
@@ -150,7 +168,13 @@ public class HudWeaponSelection : MonoBehaviour
 				weapons[i].inactiveImg.SetActive(false);
 				weapons[i].selectedImg.SetActive(true);
 				// TODO: Won't work for weapons that don't use mags like double barrel or mp18
-				weapons[i].ammoLevel.fillAmount = item is Weapon weapon ? (float)weapon.GetCurrentMagazineCount() / weapon.GetMaxMagazineCount() : 0f;
+				float ammoFill = 0f;
+				if (item is Weapon weapon)
+				{
+					int maxAmmo = weapon.GetMaxMagazineCount();
+					ammoFill = maxAmmo > 0 ? (float)weapon.GetCurrentMagazineCount() / maxAmmo : 0f;
+				}
+				weapons[i].ammoLevel.fillAmount = ammoFill;
 			}
 		}
 	}
