@@ -2,7 +2,6 @@ using EFT;
 using EFT.Ballistics;
 using HEVSuitMod.Types;
 using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -49,7 +48,17 @@ public class HudDamageIndicators : MonoBehaviour
 	private void Update()
 	{
 		// Unique State update, don't use IconUpdate
-		if (indicators.All(x => x.State == EHudIconState.Inactive))
+		bool allInactive = true;
+		foreach (HudIcon indicator in indicators)
+		{
+			if (indicator.State != EHudIconState.Inactive)
+			{
+				allInactive = false;
+				break;
+			}
+		}
+
+		if (allInactive)
 			return; // Only proceed if any indicators are active
 
 		foreach (HudIcon indicator in indicators)

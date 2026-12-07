@@ -32,21 +32,24 @@ public class HudItemPickups : MonoBehaviour
 		if (activeIcons.Count > 0)
 			Hud.IconUpdate([.. activeIcons]); // Handle normally until inactive
 
-		// First pickup of an item kicks off async icon generation; fill in the sprite when ready
-		foreach ((HudIcon icon, Item item) in pendingIcons.ToArray()) // Copy so we don't modify mid iteration
+		// First pickup of an item kicks off async icon generation; fill in the sprite when ready.
+		// Backward iteration allows removals without copying the list first.
+		for (int i = pendingIcons.Count - 1; i >= 0; i--)
 		{
+			var (icon, item) = pendingIcons[i];
 			Sprite ready = Hud.GetItemSprite(item, new(1, 1));
 			if (ready == null)
 				continue;
 
 			icon.Image.sprite = ready;
 			icon.Image.enabled = true;
-			pendingIcons.Remove((icon, item));
+			pendingIcons.RemoveAt(i);
 		}
 
 		// Idle for a sec and fade away once inactive
-		foreach (HudIcon icon in activeIcons.ToArray()) // Copy so we don't modify mid iteration
+		for (int i = activeIcons.Count - 1; i >= 0; i--)
 		{
+			HudIcon icon = activeIcons[i];
 			if (icon.State != EHudIconState.Inactive)
 				continue;
 
@@ -57,7 +60,7 @@ public class HudItemPickups : MonoBehaviour
 				icon.Image.color = Color.Lerp(Hud.hudColor, Color.clear, t);
 				if (t >= 1f)
 				{
-					activeIcons.Remove(icon);
+					activeIcons.RemoveAt(i);
 					pendingIcons.RemoveAll(p => p.icon == icon);
 					Destroy(icon.Image.gameObject);
 				}

@@ -11,6 +11,10 @@ public class HudFlashlight : MonoBehaviour
 	private HudIcon BeamIcon => flashlightIcons[2];
 	private HudController Hud => HEVSuitMod.Instance.HudController;
 	private Flashlight Flashlight => HEVSuitMod.Instance.Flashlight;
+	// fillAmount writes dirty the canvas; battery drifts far below a visible step per
+	// frame (~0.0002/frame at drain rate), so only propagate changes of half a percent+.
+	private float lastAppliedLevel = -1f;
+	private const float LEVEL_UPDATE_EPSILON = 0.005f;
 
 #pragma warning disable IDE0051
 	private void Awake()
@@ -49,6 +53,10 @@ public class HudFlashlight : MonoBehaviour
 
 	private void SetBatteryLevel(float level)
 	{
+		if (Mathf.Abs(level - lastAppliedLevel) < LEVEL_UPDATE_EPSILON)
+			return;
+
+		lastAppliedLevel = level;
 		FullIcon.Image.fillAmount = level;
 	}
 
