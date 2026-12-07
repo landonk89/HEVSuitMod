@@ -76,14 +76,14 @@ flowchart TD
 | `InspectWeaponPatch` | `WeaponInspectEvent` | `VoiceController.SpeakWeapon` | config `identifyWeapon` |
 | `InspectChamberPatch` | `ChamberInspectEvent` | `VoiceController.SpeakAmmo` | config `identifyAmmo` |
 | `PickupLootPatch` | `PickupLootEvent(Item)` | `HudItemPickups.Notification(item)` — pickup icon | local player only |
-| `SelectWeaponPatch` | `SelectionEvent(EItemSlot)` | `HudController.WeaponSelected` | — |
+| `SelectWeaponPatch` | `SelectionEvent(EItemSlot)` | `HudWeaponSelection.SelectWeapon` — weapon-slot selector strip | — |
 | `PlayerKillPatch` | (no event) | denies local-player death while whole-body (Common) health > 0 | local player only |
 | `BodyPartProtectionPatch` | (no event) | denies `DestroyBodyPart` for the local player's limbs/stomach — they take damage but never blackout; head/chest/common unchanged | local player only |
 | `GameStartedPatch` | (calls `Instance.OnGameStarted`) | creates the component container + subscribes the above | — |
 | `GameEndedPatch` | (calls `OnGameEnded`) | tears down + unsubscribes | — |
 
 - **Voice pipeline:** `VoiceController` builds a queue of `HEVAudioClip` from an `HEVSentence` (parsed by `Tools/SentenceParser` from `sentences.txt` in the bundle) and plays it via a coroutine that honors each clip's delay/loops/interval/pitch/volume. `globalVolume` multiplies every clip's volume. A sentence's **identifier** is either an event name (`Death`, damage types, low health, …) or an **item `TemplateId`**; the parser supports both forms, but loot pickup shows a HUD icon (`HudItemPickups`) rather than playing voice.
-- **HUD:** `HudController` owns the sprite cache, the Half-Life HUD colors, and a `HudIcon` fade / critical-blink state machine (`EHudIconState`); it registers each `Hud*` sub-component, tracks vitals from `ActiveHealthController` + `MedicalController` + `Flashlight` events, and drives the suit-power / flashlight bars in `Update()`. Sub-components call back into `HudController.IconUpdate()`.
+- **HUD:** `HudController` is the HUD root and shared-services facade: it instantiates `hud.prefab` in `Awake`, adds every `Hud*` widget component (each finds its own transforms and subscribes to its own game/patch events), and owns the HUD lifetime — `OnDestroy` destroys the components, the prefab root, and every icon texture `GetItemSprite` instantiated. It also provides the Half-Life HUD colors, the `HudIcon` fade / critical-blink state machine (`EHudIconState`; `StartTransition` / `UpdateTransition` / `IconUpdate` / `IconFlash` / `IconActivate` / `IconDeactivate` / `IconSetCritical`), `IconSetDigits`, and a per-item processed-icon cache (`GetItemSprite`: greyscale/brightened textures from the game's async `ItemIconCreator`; callers retry per frame until non-null, falling back to the `"What"` placeholder after `ITEM_ICON_TIMEOUT` seconds). Sub-components reach it via `HEVSuitMod.Instance.HudController`. Its own `Update()` only polls `EftScreenManager` to hide the HUD while the inventory or ESC menu is open.
 
 ## Code conventions
 
@@ -115,7 +115,7 @@ Config keys bound in `Awake`: `flashlightKey` (default `J`), `globalVolume` (0�
 | File | Purpose |
 |------|---------|
 | `VoiceController.cs` | HEV voice playback: queue of `HEVAudioClip`, coroutine honoring delay/loop/interval/pitch/volume. Public entry: `PlaySentenceById`, `SpeakWeapon`, `SpeakAmmo`. |
-| `HudController.cs` | Central HUD manager: icon/sprite cache from the bundle, HL HUD colors, `HudIcon` fade/critical-blink state machine, registers all `Hud*` sub-components, tracks vitals, drives suit-power + flashlight bars in `Update`, `WeaponSelected` handler. |
+| `HudController.cs` | HUD root + shared services: instantiates `hud.prefab` in `Awake` and adds all `Hud*` widgets (they self-wire transforms/events); owns HUD lifetime (`OnDestroy` destroys components, prefab root, and instantiated icon textures); HL HUD colors, `HudIcon` fade/critical-blink state machine, `IconSetDigits`; per-item processed-icon cache (`GetItemSprite`: async game icons, retry until ready, `"What"` placeholder on timeout); hides the HUD while inventory/ESC menu is open. |
 | `Flashlight.cs` | Custom flashlight with a self-contained battery sim — fixed drain (0.01/s while on), recharge (0.05/s while off), 25% low-battery threshold, 0.1s intensity transitions, auto-off at empty; raises `Toggled` / `BatteryUpdate` / `BatteryStateChanged`; keybind from config. |
 | `MedicalController.cs` | Scans `ActiveHealthController` effects (aftershoot, joint break, major/heavy bleed, concussion, coma, dead, low HP) → plays a voice line and auto-injects a stim (a bandage/equipment `Stim`), gated to avoid voice spam. |
 | `HudWeaponSelection.cs` | Top weapon-slot selector strip; defines `EItemSlot` (`Primary`/`Secondary`/`Holster`/`Scabbard`/`None`) reused by `SelectWeaponPatch`. |
