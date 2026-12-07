@@ -6,7 +6,7 @@ Guidance for AI coding assistants working in this repository.
 
 A BepInEx 5 plugin (`BaseUnityPlugin`) that brings Half-Life's HEV suit to **Escape from Tarkov on SPT** (Single Player Tarkov). It is *not* stock retail EFT — it depends on SPT/RIP assemblies (`spt-reflection`, `Comfort`, `bsg.console.core`) and uses `SPT.Reflection.Patching.ModulePatch` for all Harmony work.
 
-Features: HEV voice announcements, a Half-Life-style HUD (suit power, health, ammo, weapon selector, damage direction/type, item-pickup and flashlight icons), a custom flashlight, and auto-stim on major injury.
+Features: HEV voice announcements, a Half-Life-style HUD (suit power, health, ammo, weapon selector, damage direction/type, item-pickup and flashlight icons), a custom flashlight, auto-stim on major injury, and suit plating that keeps the wearer's limbs and stomach from blacking out.
 
 - Target framework: `netstandard2.1`; `LangVersion` = `latest`; `AllowUnsafeBlocks` = true.
 - Assembly name: `com.Landonk89.hevsuitmod`. Plugin name / install folder: `HEVSuitMod` (from `<Product>`). Version lives in csproj `<Version>` (currently `0.1.2`).
@@ -62,7 +62,7 @@ Event-driven. Harmony patches raise **static events**; the controllers subscribe
 ```mermaid
 flowchart TD
   A[GameWorld.OnGameStarted\nGameStartedPatch] --> B[Instance.OnGameStarted]
-  B --> C[Build ModObjects HUD panel\nunder FakeUI.CanvasRoot]
+  B --> C[Instantiate hud.prefab\nat scene root]
   B --> D[Instantiate VoiceController,\nHudController, Flashlight,\nMedicalController]
   B --> E[Subscribe patch events]
   F[Player.OnGameSessionEnd\nGameEndedPatch] --> G[Instance.OnGameEnded]
@@ -75,13 +75,14 @@ flowchart TD
 |-------|--------------|-------------------|--------|
 | `InspectWeaponPatch` | `WeaponInspectEvent` | `VoiceController.SpeakWeapon` | config `identifyWeapon` |
 | `InspectChamberPatch` | `ChamberInspectEvent` | `VoiceController.SpeakAmmo` | config `identifyAmmo` |
-| `PickupLootPatch` | `PickupLootEvent(Item)` | `VoiceController.PlaySentenceById(item.TemplateId)` | — |
+| `PickupLootPatch` | `PickupLootEvent(Item)` | `HudItemPickups.Notification(item)` — pickup icon | local player only |
 | `SelectWeaponPatch` | `SelectionEvent(EItemSlot)` | `HudController.WeaponSelected` | — |
 | `PlayerKillPatch` | (no event) | denies local-player death while whole-body (Common) health > 0 | local player only |
-| `GameStartedPatch` | (calls `OnGameStarted`) | builds panel + subscribes the above | — |
+| `BodyPartProtectionPatch` | (no event) | denies `DestroyBodyPart` for the local player's limbs/stomach — they take damage but never blackout; head/chest/common unchanged | local player only |
+| `GameStartedPatch` | (calls `Instance.OnGameStarted`) | creates the component container + subscribes the above | — |
 | `GameEndedPatch` | (calls `OnGameEnded`) | tears down + unsubscribes | — |
 
-- **Voice pipeline:** `VoiceController` builds a queue of `HEVAudioClip` from an `HEVSentence` (parsed by `Tools/SentenceParser` from `sentences.txt` in the bundle) and plays it via a coroutine that honors each clip's delay/loops/interval/pitch/volume. `globalVolume` multiplies every clip's volume. A sentence's **identifier** is either an event name (`Death`, damage types, low health, …) or an **item `TemplateId`** (for loot pickup). Recent-clip dedup uses `ignoreDuplicateEffectsTime`.
+- **Voice pipeline:** `VoiceController` builds a queue of `HEVAudioClip` from an `HEVSentence` (parsed by `Tools/SentenceParser` from `sentences.txt` in the bundle) and plays it via a coroutine that honors each clip's delay/loops/interval/pitch/volume. `globalVolume` multiplies every clip's volume. A sentence's **identifier** is either an event name (`Death`, damage types, low health, …) or an **item `TemplateId`**; the parser supports both forms, but loot pickup shows a HUD icon (`HudItemPickups`) rather than playing voice.
 - **HUD:** `HudController` owns the sprite cache, the Half-Life HUD colors, and a `HudIcon` fade / critical-blink state machine (`EHudIconState`); it registers each `Hud*` sub-component, tracks vitals from `ActiveHealthController` + `MedicalController` + `Flashlight` events, and drives the suit-power / flashlight bars in `Update()`. Sub-components call back into `HudController.IconUpdate()`.
 
 ## Code conventions
@@ -101,21 +102,21 @@ Sourced from `.editorconfig`, `.gitattributes`, and the csproj:
 
 | File | Purpose |
 |------|---------|
-| `HEVSuitMod.cs` | Plugin entry (singleton `Instance`). Loads the bundle, binds config, holds controller references. `OnGameStarted`/`OnGameEnded` build/tear down the `ModObjects` HUD panel (parented under `FakeUI.CanvasRoot`) and (un)subscribe every patch event. |
+| `HEVSuitMod.cs` | Plugin entry (singleton `Instance`). Loads the bundle, binds config, holds controller references. `OnGameStarted`/`OnGameEnded` create/destroy a dedicated `ComponentContainer` GameObject holding the four controllers — the HUD prefab itself is instantiated by `HudController` at the scene root — and (un)subscribe every patch event. |
 | `HEVSuitMod.csproj` / `HEVSuitMod.sln` | Project + solution (single project). |
 | `README.md`, `LICENSE.txt` | Docs / license. |
 | `hevsuit.bundle` | Runtime-required Unity asset bundle (from HEVSuitAssets; not in git). |
 | `*_STRIPPEDBYDNGuard`, `buildout.txt`, `fullbuild.txt`, `cslist.txt`, `objlist.txt` | Build-log / dump leftovers — not source. Purged from git history (2026-12-05) and now gitignored. |
 
-Config keys bound in `Awake`: `flashlightKey` (default `J`), `globalVolume` (0–1), `ignoreDuplicateEffectsTime`, `identifyWeapon`, `identifyAmmo`, `milTime`.
+Config keys bound in `Awake`: `flashlightKey` (default `J`), `globalVolume` (0–1), `ignoreDuplicateEffectsTime` (bound but currently unread by any code), `identifyWeapon`, `identifyAmmo`, `milTime`.
 
 ### `Components/` — runtime MonoBehaviours
 
 | File | Purpose |
 |------|---------|
-| `VoiceController.cs` | HEV voice playback: queue of `HEVAudioClip`, coroutine honoring delay/loop/interval/pitch/volume, dedup + voice cooldown. Public entry: `PlaySentenceById`, `SpeakWeapon`, `SpeakAmmo`. |
+| `VoiceController.cs` | HEV voice playback: queue of `HEVAudioClip`, coroutine honoring delay/loop/interval/pitch/volume. Public entry: `PlaySentenceById`, `SpeakWeapon`, `SpeakAmmo`. |
 | `HudController.cs` | Central HUD manager: icon/sprite cache from the bundle, HL HUD colors, `HudIcon` fade/critical-blink state machine, registers all `Hud*` sub-components, tracks vitals, drives suit-power + flashlight bars in `Update`, `WeaponSelected` handler. |
-| `Flashlight.cs` | Custom flashlight battery economy drawn from tactical-vest (`CompositTacticalCases`) items; raises `Toggled` / `BatteryUpdate` / `BatteryStateChanged`; keybind from config. |
+| `Flashlight.cs` | Custom flashlight with a self-contained battery sim — fixed drain (0.01/s while on), recharge (0.05/s while off), 25% low-battery threshold, 0.1s intensity transitions, auto-off at empty; raises `Toggled` / `BatteryUpdate` / `BatteryStateChanged`; keybind from config. |
 | `MedicalController.cs` | Scans `ActiveHealthController` effects (aftershoot, joint break, major/heavy bleed, concussion, coma, dead, low HP) → plays a voice line and auto-injects a stim (a bandage/equipment `Stim`), gated to avoid voice spam. |
 | `HudWeaponSelection.cs` | Top weapon-slot selector strip; defines `EItemSlot` (`Primary`/`Secondary`/`Holster`/`Scabbard`/`None`) reused by `SelectWeaponPatch`. |
 | `HudAmmoCounter.cs` | Ammo readout for the held weapon (critical below ~20% ratio). |
@@ -135,9 +136,10 @@ Config keys bound in `Awake`: `flashlightKey` (default `J`), `globalVolume` (0�
 | `GameEndedPatch.cs` | `Player.OnGameSessionEnd` → `Instance.OnGameEnded` |
 | `InspectWeaponPatch.cs` | **prefix** `Player.FirearmController.ExamineWeapon` → `WeaponInspectEvent` (local player's hands only) |
 | `InspectChamberPatch.cs` | `Player.FirearmController.CheckChamber` → `ChamberInspectEvent` (local player's hands only) |
-| `PickupLootPatch.cs` | `InteractionContextHelper.smethod_10` → `PickupLootEvent(rootItem)` |
+| `PickupLootPatch.cs` | `InteractionContextHelper.smethod_10` → `PickupLootEvent(rootItem)`; local player's pickups only |
 | `SelectWeaponPatch.cs` | `PlayerInputTranslator.TranslateCommand` → `SelectionEvent(EItemSlot)` for weapon-select `ECommand`s |
 | `PlayerKillPatch.cs` | **prefix** `ActiveHealthController.Kill` → `return false` (deny death) for local player while Common health > 0 |
+| `BodyPartProtectionPatch.cs` | **prefix** `ActiveHealthController.DestroyBodyPart` → `return false` for the local player's stomach/arms/legs (damageable but never blacked out); head, chest, and common pass through |
 
 ### `Tools/` — static helpers
 
