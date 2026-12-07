@@ -10,6 +10,10 @@ public class HudCrosshair : MonoBehaviour
 {
 	//private readonly ManualLogSource log = BepInEx.Logging.Logger.CreateLogSource(typeof(HudCrosshair).FullName);
 	private Player.FirearmController currentFirearm;
+	// Cached across frames: the on-target check runs every frame, but the hit
+	// collider rarely changes between frames.
+	private Collider lastHitCollider;
+	private IPlayer lastHitPlayer;
 	private HudIcon crosshair;
 	private HudIcon crosshairOnTarget;
 	private Camera camera;
@@ -80,10 +84,12 @@ public class HudCrosshair : MonoBehaviour
 			SetCrosshairPosition(currentFirearm.FireportPosition + currentFirearm.WeaponDirection * 1024f);
 
 		// If we are aiming at a player/bot, activate the 'on target' indicator
-		if (hit.collider?.GetComponentInParent<IPlayer>() != null)
-			crosshairOnTarget.Image.enabled = true;
-		else
-			crosshairOnTarget.Image.enabled = false;
+		if (hit.collider != lastHitCollider)
+		{
+			lastHitCollider = hit.collider;
+			lastHitPlayer = hit.collider?.GetComponentInParent<IPlayer>();
+		}
+		crosshairOnTarget.Image.enabled = lastHitPlayer != null;
 	}
 
 	// The game camera renders at a resolution scale < 1 (e.g. 67%: camPix 1707x960
