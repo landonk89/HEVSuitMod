@@ -122,9 +122,13 @@ public class HudController : MonoBehaviour
 
 	private void Update()
 	{
-		// The game's ESC menu is an EftScreen; the screen manager's current base screen controller
-		// is non-null exactly while a menu screen is open, and null during normal gameplay.
-		bool menu = EftScreenManager.Instance.CurrentBaseScreenController != null;
+		// During a raid the game shows the BattleUI screen as the root (EftGamePlayerOwner.
+		// ShowBattleUIScreen), so CurrentBaseScreenController is non-null throughout gameplay —
+		// "non-null" does not mean "a menu is open". Only a screen other than BattleUI (inventory,
+		// ESC menu, session-end screens) means the HUD should be hidden; the game itself uses the
+		// same check (BattleUIBtrSeatsCount, EventStatePanel).
+		IBaseScreenController<EEftScreenType> screen = EftScreenManager.Instance.CurrentBaseScreenController;
+		bool menu = screen != null && screen.ScreenType != EEftScreenType.BattleUI;
 		if (menu == menuShown)
 			return;
 
@@ -133,12 +137,12 @@ public class HudController : MonoBehaviour
 	}
 #pragma warning restore IDE0051
 
-	private void OnInventoryOpened(Player player, bool closing)
+	private void OnInventoryOpened(Player player, bool opened)
 	{
 		if (player != GamePlayerOwner.MyPlayer)
 			return;
 
-		inventoryOpen = !closing;
+		inventoryOpen = opened;
 		UpdateHudVisibility();
 	}
 
@@ -147,7 +151,8 @@ public class HudController : MonoBehaviour
 	/// </summary>
 	private void UpdateHudVisibility()
 	{
-		Hud?.SetActive(!inventoryOpen && !menuShown);
+		bool visible = !inventoryOpen && !menuShown;
+		Hud?.SetActive(visible);
 	}
 
 	/// <summary>
