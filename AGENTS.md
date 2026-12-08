@@ -77,6 +77,7 @@ flowchart TD
 | `InspectChamberPatch` | `ChamberInspectEvent` | `VoiceController.SpeakAmmo` | config `identifyAmmo` |
 | `PickupLootPatch` | `PickupLootEvent(Item)` | `HudItemPickups.Notification(item)` — pickup icon | local player only |
 | `SelectWeaponPatch` | `SelectionEvent(EItemSlot)` | `HudWeaponSelection.SelectWeapon` — weapon-slot selector strip | — |
+| `RaidTimerPatch` | `RaidTimerEvent` | `VoiceController.SayTimeRemaining` — speaks remaining raid time when the timer panel is pulled up | — |
 | `PlayerKillPatch` | (no event) | denies local-player death while whole-body (Common) health > 0 | local player only |
 | `BodyPartProtectionPatch` | (no event) | denies `DestroyBodyPart` for the local player's limbs/stomach — they take damage but never blackout; head/chest/common unchanged | local player only |
 | `GameStartedPatch` | (calls `Instance.OnGameStarted`) | creates the component container + subscribes the above | — |
@@ -139,6 +140,7 @@ Config keys bound in `Awake`: `flashlightKey` (default `J`), `globalVolume` (0�
 | `InspectChamberPatch.cs` | `Player.FirearmController.CheckChamber` → `ChamberInspectEvent` (local player's hands only) |
 | `PickupLootPatch.cs` | `InteractionContextHelper.smethod_10` → `PickupLootEvent(rootItem)`; local player's pickups only |
 | `SelectWeaponPatch.cs` | `PlayerInputTranslator.TranslateCommand` → `SelectionEvent(EItemSlot)` for weapon-select `ECommand`s |
+| `RaidTimerPatch.cs` | `GamePlayerOwner.TranslateCommand` → `RaidTimerEvent` for `DisplayTimer`/`DisplayTimerAndExits` (raid-timer key, default O); gated by `CanTranslateCommand` so it only fires when the panel actually shows |
 | `PlayerKillPatch.cs` | **prefix** `ActiveHealthController.Kill` → `return false` (deny death) for local player while Common health > 0 |
 | `BodyPartProtectionPatch.cs` | **prefix** `ActiveHealthController.DestroyBodyPart` → `return false` for the local player's stomach/arms/legs (damageable but never blacked out); head, chest, and common pass through |
 

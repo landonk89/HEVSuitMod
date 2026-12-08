@@ -17,6 +17,7 @@ This is the first version that I consider somewhat functional.
 * Working flashlight, toggled with 'J' by default (configurable in settings)
 * Picking up items in the world will display a notification icon on the right side
 * Weapon selection will show an icon and ammo level of the weapon at the top
+* Pressing the raid timer key ('O' by default) makes the HEV voice announce the remaining raid time
 
 ## Building and installing
 

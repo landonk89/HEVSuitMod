@@ -104,6 +104,7 @@ public class HEVSuitMod : BaseUnityPlugin
 		new InspectWeaponPatch().Enable();
 		new InspectChamberPatch().Enable();
 		new SelectWeaponPatch().Enable();
+		new RaidTimerPatch().Enable();
 		new PickupLootPatch().Enable();
 		new BodyPartProtectionPatch().Enable();
 		new PlayerKillPatch().Enable();

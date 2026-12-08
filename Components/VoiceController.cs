@@ -3,7 +3,6 @@ using Comfort.Common;
 using EFT;
 using EFT.HealthSystem;
 using EFT.InventoryLogic;
-using EFT.UI.BattleTimer;
 using HarmonyLib;
 using HEVSuitMod.Patches;
 using HEVSuitMod.Tools;
@@ -53,6 +52,7 @@ public class VoiceController : MonoBehaviour
 		Flashlight.BatteryStateChanged += FlashlightCritical;
 		InspectChamberPatch.ChamberInspectEvent += ChamberInspectEvent;
 		InspectWeaponPatch.WeaponInspectEvent += WeaponInspectEvent;
+		RaidTimerPatch.RaidTimerEvent += SayTimeRemaining;
 	}
 
 	private void Update()
@@ -99,6 +99,7 @@ public class VoiceController : MonoBehaviour
 
 		InspectChamberPatch.ChamberInspectEvent -= ChamberInspectEvent;
 		InspectWeaponPatch.WeaponInspectEvent -= WeaponInspectEvent;
+		RaidTimerPatch.RaidTimerEvent -= SayTimeRemaining;
 	}
 #pragma warning restore IDE0051
 
@@ -190,10 +191,23 @@ public class VoiceController : MonoBehaviour
 		string[] clipNames = GetNumberClips(number);
 
 		// TODO: Caching all of the number related clips might be better?
+		string[] allFiles = Assets.GetAllAssetNames();
 		for (int i = 0; i < clipNames.Length; i++)
 		{
-			clipNames[i] = $"Assets/sounds/numbers/{clipNames[i]}.wav";
-			AudioClip clip = Assets.LoadAsset<AudioClip>(clipNames[i]);
+			string path = $"Assets/sounds/Numbers/{clipNames[i]}.wav";
+			// The bundle's asset names and the generated name can disagree on casing (the
+			// Numbers folder mixes 'One.wav' with 'zero.wav'), so match case-insensitively
+			// and load using the bundle's real name, like SentenceParser does.
+			int assetIndex = Array.FindIndex(allFiles, f => f.Equals(path, StringComparison.OrdinalIgnoreCase));
+			if (assetIndex < 0)
+			{
+				log.LogWarning($"GetNumberSentence: missing clip '{path}'.");
+				continue;
+			}
+
+			AudioClip clip = Assets.LoadAsset<AudioClip>(allFiles[assetIndex]);
+			if (clip == null)
+				continue; // The name exists in the bundle but isn't an AudioClip.
 			clips.Add(new HEVAudioClip(clip, 1, 0f, 1f, HEVSuitMod.Instance.globalVolume.Value, 0f));
 		}
 
@@ -325,18 +339,20 @@ public class VoiceController : MonoBehaviour
 		PlaySentence(theTime);
 	}
 
-	private void SayTimeRemaining()
+	public void SayTimeRemaining()
 	{
-		TimerPanel timer = FindFirstObjectByType<TimerPanel>();
-		if (timer == null)
+		if (!Singleton<AbstractGame>.Instantiated)
 		{
-			log.LogError("TimerPanel not found!");
+			log.LogError("GameTimer not found!");
 			return;
 		}
 
+		// Same countdown the raid timer panel shows — MainTimerPanel is seeded from the
+		// session time GameTimer carries at raid start — and reading it here avoids
+		// guessing which TimerPanel instance FindFirstObjectByType would return.
 		// TODO: Consider adding seconds, maybe subtract a few to compensate for the delay from speaking?
-		TimeSpan span = Traverse.Create(timer).Field("TimeSpan").GetValue<TimeSpan>();
-		string[] minutes = GetNumberClips(span.Minutes);
+		float secondsLeft = Singleton<AbstractGame>.Instance.GameTimer.EscapeTimeSeconds();
+		string[] minutes = GetNumberClips(Mathf.FloorToInt(secondsLeft / 60f));
 		StringBuilder sentence = new();
 		sentence.Append("timeremaining [l:2,p1.1]fx/fuzz time/timeremaining ");
 		for (int i = 0; i < minutes.Length; i++) sentence.Append($"[d:0]numbers/{minutes[i]} ");
