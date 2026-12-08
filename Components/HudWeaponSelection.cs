@@ -108,6 +108,12 @@ public class HudWeaponSelection : MonoBehaviour
 	private void OnDestroy()
 	{
 		SelectWeaponPatch.SelectionEvent -= SelectWeapon;
+
+		// At teardown the player and its equipment may already be gone; the slot properties
+		// dereference MyPlayer.Equipment, so bail instead of throwing an NRE.
+		if (GamePlayerOwner.MyPlayer?.Equipment == null)
+			return;
+
 		Holster.OnAddOrRemoveItem -= HolsterChangedHandler;
 		Primary.OnAddOrRemoveItem -= PrimaryChangedHandler;
 		Secondary.OnAddOrRemoveItem -= SecondaryChangedHandler;
