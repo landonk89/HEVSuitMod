@@ -23,12 +23,14 @@ public class SentenceParser
 	private string workingDirectory = DEFAULT_DIRECTORY;
 
 	private readonly AssetBundle assets;
+	private readonly float globalVolume;
 
-	// The bundle is passed in rather than read from HEVSuitMod.Instance: the parser is
+	// The bundle and volume are passed in rather than read from HEVSuitMod.Instance: the parser is
 	// built in Awake() before the singleton is published, so Instance would still be null.
-	public SentenceParser(AssetBundle assets)
+	public SentenceParser(AssetBundle assets, float globalVolume)
 	{
 		this.assets = assets;
+		this.globalVolume = globalVolume;
 		allFiles = [..assets.GetAllAssetNames()];
 		ParseAllSentences();
 	}
@@ -108,7 +110,7 @@ public class SentenceParser
 			int loops = 1;
 			float interval = 0f; // Default space between loops
 			float pitch = 1f;
-			float volume = HEVSuitMod.Instance.globalVolume.Value;
+			float volume = globalVolume;
 			float delay = HEVSuitMod.DEFAULT_PLAYBACK_DELAY;
 
 			var file = token;

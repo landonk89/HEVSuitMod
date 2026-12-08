@@ -96,7 +96,7 @@ public class HEVSuitMod : BaseUnityPlugin
 		);
 
 		// Parse sentences file for the voicecontroller.
-		SentenceParser = new SentenceParser(Assets);
+		SentenceParser = new SentenceParser(Assets, globalVolume.Value);
 
 		// Enable patches
 		new GameStartedPatch().Enable();
