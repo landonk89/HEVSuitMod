@@ -20,7 +20,6 @@ namespace HEVSuitMod.Components;
 public class VoiceController : MonoBehaviour
 {
 	private readonly ManualLogSource log = BepInEx.Logging.Logger.CreateLogSource(typeof(VoiceController).FullName);
-	private const int VOICE_ROLLOFF = 15; // Max audible distance (m); the source is always at the player's position, so this never culls
 	private BetterSource currentVoiceSource;
 	public Coroutine sentencePlayer;
 	private List<HEVSentence> allSentences;
@@ -114,22 +113,39 @@ public class VoiceController : MonoBehaviour
 				yield return new WaitForSeconds(clip.Delay);
 				for (int i = 0; i < clip.Loops; i++)
 				{
-					BetterAudio audio = Singleton<BetterAudio>.Instance;
-					currentVoiceSource = audio.PlayAtPoint(
-						GamePlayerOwner.MyPlayer.Position,
-						clip.Clip,
-						BetterAudio.AudioSourceGroupType.Speech,
-						VOICE_ROLLOFF,
-						clip.Volume,
-						EOcclusionTest.None,
-						audio.ClientPlayerSpeechMixer);
-					currentVoiceSource?.SetPitch(clip.Pitch);
+					currentVoiceSource?.Release();
+					currentVoiceSource = PlayVoiceClip(clip);
 					yield return new WaitForSeconds(clip.Clip.length + clip.Interval);
 				}
 			}
 			pendingSentences.RemoveAt(0);
 		}
 		sentencePlayer = null;
+	}
+
+	// The HEV voice is the suit's own voice — it must be heard by the wearer and never
+	// anchored in the world. PlayAtPoint(spatialize: false) only toggles the spatializer
+	// component's flag, which the pooled Speech sources don't act on, so the clip stayed
+	// spatialized at the position snapshot and didn't follow the player. Borrow the source
+	// and force spatialBlend = 0 before playing, the same way PlayNonspatial and the game's
+	// own first-person speech (Player.PlaySpeechFromTime) do; with blend 0 the voice plays
+	// centered at the listener no matter where the source sits. The world position still
+	// matters for environment: ReverbSimpleSource sends the clip through a spatialized reverb
+	// child whose room processing is computed at that position, so it must be set on the
+	// player (as PlayAtPoint did) or the voice comes out dry.
+	private BetterSource PlayVoiceClip(HEVAudioClip clip)
+	{
+		BetterAudio audio = Singleton<BetterAudio>.Instance;
+		BetterSource source = audio.GetSource(BetterAudio.AudioSourceGroupType.Speech);
+		if (source == null)
+			return null;
+
+		source.Position = GamePlayerOwner.MyPlayer.Position; // reverb child is room-processed here
+		source.EnableStereo(stereo: true); // spatialBlend = 0 + forceStereo, before PlayOneShot
+		source.SetMixerGroup(audio.ClientPlayerSpeechMixer);
+		source.SetPitch(clip.Pitch);
+		source.Play(clip.Clip, null, 1f, clip.Volume, forceStereo: true, oneShot: true);
+		return source;
 	}
 
 	public void PlaySentence(HEVSentence sentence)
@@ -339,7 +355,8 @@ public class VoiceController : MonoBehaviour
 			// Death sentence queued below would sit in pendingSentences unplayed.
 			sentencePlayer = null;
 			pendingSentences.Clear();
-			currentVoiceSource?.Stop();
+			currentVoiceSource?.Release();
+			currentVoiceSource = null;
 		}
 		PlaySentenceById("Death");
 	}
