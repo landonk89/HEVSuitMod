@@ -2,16 +2,17 @@ using Comfort.Common;
 using EFT;
 using EFT.Console.Core;
 using EFT.UI;
+using System.Threading.Tasks;
 
 namespace HEVSuitMod.Tools;
 
 [ConsoleCommand("impulse", "", null, "Try 101 :)", ["i"])]
-public class ImpulseCommand(string impulse) : SyncCommand
+public class ImpulseCommand(string impulse) : AsyncCommand
 {
 	public override object[] ArgumentsValue { get { return [impulse]; } }
 	private string impulse = impulse;
 
-	public override void Execute()
+	public override async Task Execute()
 	{
 		if (!Singleton<GameWorld>.Instantiated)
 		{
@@ -32,9 +33,17 @@ public class ImpulseCommand(string impulse) : SyncCommand
 				HEVSuitMod.Instance.VoiceController?.PlaySentenceById(HEVSuitMod.Instance.SentenceParser?.allSentences.PickRandom().Identifier);
 				break;
 
-			// TODO: super neato stuff will go here
+			// Full health restore, ammo for the held weapon, and every equipped weapon's magazines (plus compatible spares) filled
 			case 101:
 				ConsoleScreen.Log("Cheater!");
+				CheatCommands.RestoreHealth();
+				await CheatCommands.GiveAmmo();
+				await CheatCommands.FillInventoryMagazines();
+				break;
+
+			// Dump inventory + weapon state to the BepInEx log (ghost-mag diagnostics)
+			case 102:
+				CheatCommands.DumpInventoryState();
 				break;
 		}
 	}
