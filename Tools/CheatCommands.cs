@@ -62,7 +62,7 @@ public static class CheatCommands
 	/// Gives the local player ammo for the weapon they are holding. Weapons with detachable
 	/// magazines get a compatible magazine filled to capacity — an existing one from the
 	/// inventory when possible, otherwise a newly built one — and reloaded through the
-	/// weapon's own reload operation (plus one round chambered when possible); everything
+	/// weapon's own reload operation (plus any chambers filled, a revolver's cylinder included); everything
 	/// else gets a stack of loose ammo placed in the inventory.
 	/// </summary>
 	public static async Task GiveAmmo()
@@ -137,6 +137,31 @@ public static class CheatCommands
 				if (ammoTemplateIds.Count == 0)
 					ammoTemplateIds = ConcreteAmmoTemplateIds(magazine.Cartridges.Filters);
 
+				if (magazine is CylinderMagazine cylinder && cylinder.Camoras.Length > 0)
+				{
+					// A revolver cylinder fires from its camora slots, not the cartridge stack — filling
+					// the stack leaves the weapon unable to fire. Fill the chambers instead; spent
+					// casings are ejected first.
+					List<MongoID> cylinderAmmoTemplateIds = ammoTemplateIds.Count > 0
+						? ammoTemplateIds
+						: ConcreteAmmoTemplateIds(cylinder.Camoras.SelectMany(chamber => chamber.Filters));
+					int loadedRounds = FillChambers(player, cylinder.Camoras, cylinderAmmoTemplateIds, createdItems);
+					if (loadedRounds > 0)
+					{
+						ConsoleScreen.Log($"Loaded {loadedRounds} round(s) into the cylinder chambers.");
+						await LoadBundles(createdItems);
+						return;
+					}
+					if (cylinder.Count == cylinder.MaxCount)
+					{
+						ConsoleScreen.Log("The cylinder chambers are already loaded.");
+						await LoadBundles(createdItems);
+						return;
+					}
+
+					// Nothing fit and the chambers aren't full — fall through to loose rounds below.
+				}
+
 				int freeCapacity = magazine.MaxCount - magazine.Count;
 				if (freeCapacity > 0)
 				{
@@ -144,7 +169,7 @@ public static class CheatCommands
 					{
 						if (LoadMagazine(itemFactory, player, magazine, ammoTemplateId, freeCapacity, createdItems))
 						{
-							ChamberOneRound(weapon, ammoTemplateId, createdItems);
+							FillChambers(player, ChamberSlotsFor(weapon), [ammoTemplateId], createdItems);
 							ConsoleScreen.Log($"Loaded {freeCapacity} rounds into the magazine.");
 							await LoadBundles(createdItems);
 							return;
@@ -205,7 +230,7 @@ public static class CheatCommands
 	/// Builds a filled magazine without placing it anywhere yet, so the caller can preload its
 	/// asset bundles before the item becomes visible to the UI — an icon rendered before its
 	/// bundle loads stays blank for the whole raid. Loads one compatible ammo type to capacity
-	/// and reports it back for chambering. Returns null when the weapon is busy or nothing fits;
+	/// and reports it back for chambering — a cylinder's chambers are filled directly. Returns null
 	/// the caller then falls back.
 	/// </summary>
 	private static Magazine PrepareReloadMagazine(ItemFactory itemFactory, Player player, Slot magazineSlot, List<MongoID> chamberAmmoTemplateIds, List<Item> createdItems, out MongoID loadedAmmoTemplateId)
@@ -241,8 +266,8 @@ public static class CheatCommands
 	}
 
 	/// <summary>
-	/// Chambers one round of the same template the magazine was loaded with — the reload only tops
-	/// an empty chamber from the new magazine, so a pre-chambered round keeps the total at mag + 1 —
+	/// Fills any empty chambers with rounds of the same template the magazine was loaded with — the
+	/// reload only tops an empty chamber from the new magazine, so a pre-chambered round keeps the total at mag + 1 —
 	/// then parks the magazine where loot naturally goes (vest, pockets, backpack, sorting table)
 	/// marked known to search: without this the SearchableGrid renders it as a hatched mystery cell
 	/// and the reload's ItemManipulator.Move can reject it. Must run after the item's bundles are
@@ -250,7 +275,8 @@ public static class CheatCommands
 	/// </summary>
 	private static bool CommitReloadMagazine(Player player, Weapon weapon, Magazine magazine, MongoID loadedAmmoTemplateId, List<Item> createdItems)
 	{
-		ChamberOneRound(weapon, loadedAmmoTemplateId, createdItems);
+		if (loadedAmmoTemplateId != default)
+			FillChambers(player, ChamberSlotsFor(weapon), [loadedAmmoTemplateId], createdItems);
 
 		GridItemAddress location = null;
 		foreach (Grid grid in player.Inventory.Equipment.GetPrioritizedGridsForUnloadedObject(backpackIncluded: true))
@@ -304,21 +330,57 @@ public static class CheatCommands
 		return true;
 	}
 
-	private static void ChamberOneRound(Weapon weapon, MongoID ammoTemplateId, List<Item> createdItems)
+	/// <summary>
+	/// Resolves the slot array holding this weapon's loaded rounds: a cylinder magazine's camora
+	/// slots — what revolver firing and reloading read — or the weapon's own chamber slots. Empty
+	/// when the weapon has neither.
+	/// </summary>
+	private static Slot[] ChamberSlotsFor(Weapon weapon)
 	{
-		if (!weapon.HasChambers)
-			return;
+		if (weapon.GetCurrentMagazine() is CylinderMagazine cylinder && cylinder.Camoras.Length > 0)
+			return cylinder.Camoras;
+		return weapon.HasChambers ? weapon.Chambers : [];
+	}
 
-		Item ammo = Singleton<ItemFactory>.Instance.GetPresetItem(ammoTemplateId.ToString());
-		ammo.StackObjectsCount = 1;
-		foreach (Slot chamber in weapon.Chambers)
+	/// <summary>
+	/// Loads every empty chamber: spent casings are ejected (removed, matching what firing does),
+	/// each empty slot gets one compatible round, and live rounds are left alone. Returns the
+	/// number of rounds loaded.
+	/// </summary>
+	private static int FillChambers(Player player, Slot[] chamberSlots, List<MongoID> ammoTemplateIds, List<Item> createdItems)
+	{
+		if (chamberSlots.Length == 0 || ammoTemplateIds.Count == 0)
+			return 0;
+
+		ItemFactory itemFactory = Singleton<ItemFactory>.Instance;
+		int loadedRounds = 0;
+		int ejectedCasings = 0;
+		foreach (Slot chamber in chamberSlots)
 		{
-			if (chamber.ContainedItem == null && chamber.Add(ammo, simulate: false).Succeeded)
+			if (chamber.ContainedItem is Ammo { IsUsed: true })
 			{
+				chamber.RemoveItem();
+				ejectedCasings++;
+			}
+			if (chamber.ContainedItem != null)
+				continue;
+
+			foreach (MongoID ammoTemplateId in ammoTemplateIds.OrderBy(_ => Guid.NewGuid()))
+			{
+				Item ammo = itemFactory.GetPresetItem(ammoTemplateId.ToString());
+				ammo.StackObjectsCount = 1;
+				Learn(player, ammoTemplateId);
+				if (!chamber.Add(ammo, simulate: false).Succeeded)
+					continue;
 				createdItems.Add(ammo);
-				return;
+				loadedRounds++;
+				break;
 			}
 		}
+
+		if (ejectedCasings > 0)
+			ConsoleScreen.Log($"Ejected {ejectedCasings} spent casing(s) from the chambers.");
+		return loadedRounds;
 	}
 
 	private static bool PlaceLooseAmmo(ItemFactory itemFactory, Player player, MongoID ammoTemplateId, List<Item> createdItems)
@@ -414,7 +476,7 @@ public static class CheatCommands
 
 	/// <summary>
 	/// Tops up a compatible magazine found in the inventory (an empty one is preferred by the
-	/// caller), preloads its asset bundles, chambers one round, and hands it to the weapon's
+	/// caller), preloads its asset bundles, fills any chambers, and hands it to the weapon's
 	/// reload operation. Returns false when the magazine ends up empty — the caller then gives
 	/// loose rounds instead.
 	/// </summary>
@@ -429,11 +491,22 @@ public static class CheatCommands
 		if (ammoTemplateIds.Count == 0)
 			ammoTemplateIds = ConcreteAmmoTemplateIds(magazine.Cartridges.Filters);
 
-		int freeCapacity = magazine.MaxCount - magazine.Count;
 		bool toppedUp = false;
-		MongoID loadedAmmoTemplateId = default;
-		if (freeCapacity > 0)
+		if (magazine is CylinderMagazine cylinder && cylinder.Camoras.Length > 0)
 		{
+			// The cylinder fires from its camora slots — fill those, not the cartridge stack.
+			List<MongoID> cylinderAmmoTemplateIds = ammoTemplateIds.Count > 0
+				? ammoTemplateIds
+				: ConcreteAmmoTemplateIds(cylinder.Camoras.SelectMany(chamber => chamber.Filters));
+			int loadedRounds = FillChambers(player, cylinder.Camoras, cylinderAmmoTemplateIds, createdItems);
+			toppedUp = loadedRounds > 0;
+			if (toppedUp)
+				ConsoleScreen.Log($"Loaded {loadedRounds} round(s) into the cylinder chambers.");
+		}
+		else if (magazine.MaxCount - magazine.Count > 0)
+		{
+			int freeCapacity = magazine.MaxCount - magazine.Count;
+			MongoID loadedAmmoTemplateId = default;
 			ItemFactory itemFactory = Singleton<ItemFactory>.Instance;
 			foreach (MongoID ammoTemplateId in ammoTemplateIds.OrderBy(_ => Guid.NewGuid()))
 			{
@@ -444,14 +517,15 @@ public static class CheatCommands
 					break;
 				}
 			}
+
+			if (toppedUp)
+			{
+				FillChambers(player, ChamberSlotsFor(weapon), [loadedAmmoTemplateId], createdItems);
+				ConsoleScreen.Log($"Loaded {freeCapacity} rounds into the magazine.");
+			}
 		}
 
 		await LoadBundles(createdItems);
-		if (toppedUp)
-		{
-			ChamberOneRound(weapon, loadedAmmoTemplateId, createdItems);
-			ConsoleScreen.Log($"Loaded {freeCapacity} rounds into the magazine.");
-		}
 
 		if (magazine.Count == 0)
 		{
@@ -466,7 +540,7 @@ public static class CheatCommands
 	/// <summary>
 	/// Tops up every equipped weapon's magazine — primary, secondary, and holster — plus any spare
 	/// magazines in the inventory that fit those weapons: one compatible ammo type per magazine to
-	/// full capacity, and one round chambered per weapon that received rounds. Already-full
+	/// full capacity, and any empty chambers filled per weapon that received rounds. Already-full
 	/// magazines are skipped, so the one GiveAmmo just reloaded is left alone.
 	/// </summary>
 	public static async Task FillInventoryMagazines()
@@ -496,6 +570,7 @@ public static class CheatCommands
 		ItemFactory itemFactory = Singleton<ItemFactory>.Instance;
 		List<Item> createdItems = [];
 		int filledCount = 0;
+		int chamberedRounds = 0;
 		foreach (Weapon weapon in weapons)
 		{
 			if (weapon.GetMagazineSlot() is not Slot magazineSlot)
@@ -542,17 +617,28 @@ public static class CheatCommands
 			}
 
 			if (chamberAmmoTemplateId != default)
-				ChamberOneRound(weapon, chamberAmmoTemplateId, createdItems);
+				chamberedRounds += FillChambers(player, ChamberSlotsFor(weapon), [chamberAmmoTemplateId], createdItems);
 		}
 
 		await LoadBundles(createdItems);
-		ConsoleScreen.Log(filledCount > 0
-			? $"Filled {filledCount} magazine(s) to full."
-			: "No compatible magazines to fill.");
+		string fillSummary = filledCount > 0 || chamberedRounds > 0
+			? $"Filled {filledCount} magazine(s)" + (chamberedRounds > 0 ? $" and loaded {chamberedRounds} round(s) into chambers." : ".")
+			: "No compatible magazines or chambers to fill.";
+		ConsoleScreen.Log(fillSummary);
 	}
 
 	private static MongoID FillMagazine(ItemFactory itemFactory, Player player, Magazine magazine, int freeCapacity, List<Item> createdItems)
 	{
+		if (magazine is CylinderMagazine cylinder && cylinder.Camoras.Length > 0)
+		{
+			// The cylinder fires from its camora slots — fill those instead of the cartridge stack.
+			List<MongoID> cylinderAmmoTemplateIds = ConcreteAmmoTemplateIds(cylinder.Camoras.SelectMany(chamber => chamber.Filters));
+			if (cylinderAmmoTemplateIds.Count == 0)
+				return default;
+			int loadedRounds = FillChambers(player, cylinder.Camoras, cylinderAmmoTemplateIds, createdItems);
+			return loadedRounds > 0 ? cylinderAmmoTemplateIds[0] : default;
+		}
+
 		foreach (MongoID ammoTemplateId in ConcreteAmmoTemplateIds(magazine.Cartridges.Filters).OrderBy(_ => Guid.NewGuid()))
 		{
 			if (LoadMagazine(itemFactory, player, magazine, ammoTemplateId, freeCapacity, createdItems))
