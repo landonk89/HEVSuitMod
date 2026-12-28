@@ -2,6 +2,7 @@ using EFT;
 using EFT.InventoryLogic;
 using HEVSuitMod.Patches;
 using HEVSuitMod.Types;
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -10,6 +11,9 @@ namespace HEVSuitMod.Components;
 
 public class HudItemPickups : MonoBehaviour
 {
+	public HudItemPickups(IntPtr ptr) : base(ptr)
+	{
+	}
 	//private readonly ManualLogSource log = BepInEx.Logging.Logger.CreateLogSource(typeof(HudItemPickups).FullName);
 	private Transform iconArea;
 	private readonly List<HudIcon> activeIcons = [];

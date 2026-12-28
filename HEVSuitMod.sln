@@ -5,6 +5,8 @@ VisualStudioVersion = 17.10.34916.146
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "HEVSuitMod", "HEVSuitMod.csproj", "{A28AF12E-4789-41E3-B0D0-04359F9AC60E}"
 EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "HEVSuitMod.Server", "Server/HEVSuitMod.Server.csproj", "{B7C41D92-5E8A-4F36-9C21-0D4E7A1B6F53}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -15,6 +17,10 @@ Global
 		{A28AF12E-4789-41E3-B0D0-04359F9AC60E}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{A28AF12E-4789-41E3-B0D0-04359F9AC60E}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{A28AF12E-4789-41E3-B0D0-04359F9AC60E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B7C41D92-5E8A-4F36-9C21-0D4E7A1B6F53}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B7C41D92-5E8A-4F36-9C21-0D4E7A1B6F53}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B7C41D92-5E8A-4F36-9C21-0D4E7A1B6F53}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B7C41D92-5E8A-4F36-9C21-0D4E7A1B6F53}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

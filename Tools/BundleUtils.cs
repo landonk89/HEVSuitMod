@@ -1,13 +1,26 @@
+using Il2CppInterop.Runtime;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using UnityEngine;
 
 namespace HEVSuitMod.Tools;
 
 public static class BundleUtils
 {
 	//private static readonly ManualLogSource log = BepInEx.Logging.Logger.CreateLogSource(typeof(BundleUtils).FullName);
+
+	/// <summary>
+	/// IL2CPP's AssetBundle.LoadAsset has no generic overload — it always hands back a
+	/// UnityEngine.Object. UnboxValue re-wraps the pointer as T after verifying the real
+	/// IL2CPP class, which is exactly what Unity's own LoadAssetWithSubAssets<T> does
+	/// internally, so a plain (T) cast is not enough.
+	/// </summary>
+	public static T LoadAsset<T>(this AssetBundle bundle, string name) where T : UnityEngine.Object
+	{
+		return IL2CPP.UnboxValue<T>(bundle.LoadAsset(name));
+	}
 
 	// Simple tree node
 	private class Node

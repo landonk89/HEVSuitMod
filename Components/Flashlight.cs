@@ -1,5 +1,6 @@
 using Comfort.Common;
 using EFT;
+using HEVSuitMod.Tools;
 using System;
 using UnityEngine;
 
@@ -7,6 +8,9 @@ namespace HEVSuitMod.Components;
 
 public class Flashlight : MonoBehaviour
 {
+	public Flashlight(IntPtr ptr) : base(ptr)
+	{
+	}
 	private enum EState
 	{
 		On,

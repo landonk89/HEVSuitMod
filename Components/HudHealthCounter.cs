@@ -10,9 +10,12 @@ namespace HEVSuitMod.Components;
 
 public class HudHealthCounter : MonoBehaviour
 {
+	public HudHealthCounter(IntPtr ptr) : base(ptr)
+	{
+	}
 	private readonly HudIcon[] healthIcons = new HudIcon[4]; // 3 digits[0,1,2] + icon[3]
 	private Action<EBodyPart, float, DamageInfo> HealthChangedHandler;
-	private OnPlayerDeadOrUnspawn PlayerDeadHandler;
+	private Action<Player> PlayerDeadHandler;
 
 	private HudIcon[] HealthNumbers => [healthIcons[0], healthIcons[1], healthIcons[2]];
 	private HudController Hud => HEVSuitMod.Instance.HudController;

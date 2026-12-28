@@ -18,16 +18,20 @@ namespace HEVSuitMod.Components;
 
 public class VoiceController : MonoBehaviour
 {
+	public VoiceController(IntPtr ptr) : base(ptr)
+	{
+	}
 	private readonly ManualLogSource log = BepInEx.Logging.Logger.CreateLogSource(typeof(VoiceController).FullName);
 	private BetterSource currentVoiceSource;
 	public Coroutine sentencePlayer;
 	private List<HEVSentence> allSentences;
 	public readonly List<HEVSentence> pendingSentences = [];
 	private readonly HashSet<IHealthEffect> activeEffects = [];
+	private readonly Dictionary<string, float> lastSpokenSentences = [];
 	private IHandsController currentHandsController;
 
 	private Action OnShotHandler;
-	private OnPlayerDeadOrUnspawn PlayerDeadHandler; // TODO: TEST! Was GDelegate70
+	private Action<Player> PlayerDeadHandler;
 
 	private AssetBundle Assets => HEVSuitMod.Instance.Assets;
 	private Flashlight Flashlight => HEVSuitMod.Instance.Flashlight;
@@ -151,6 +155,22 @@ public class VoiceController : MonoBehaviour
 
 	public void PlaySentence(HEVSentence sentence)
 	{
+		// Cooldown: don't repeat a line the suit just spoke (re-applied bleed effects, repeated
+		// weapon inspects, ...). Keyed by identifier so every variant of the same event is covered;
+		// recorded at queue time so a second request can't slip in while the first is still pending.
+		string key = sentence.Identifier;
+		float cooldown = HEVSuitMod.Instance.duplicateSentenceCooldown.Value;
+		if (!string.IsNullOrEmpty(key))
+		{
+			if (lastSpokenSentences.TryGetValue(key, out float lastSpoken) && Time.time - lastSpoken < cooldown)
+			{
+				log.LogDebug($"Skipped '{key}': spoken {Time.time - lastSpoken:F1}s ago, cooldown is {cooldown:F1}s.");
+				return;
+			}
+
+			lastSpokenSentences[key] = Time.time;
+		}
+
 		if (!pendingSentences.Contains(sentence)) // Don't play the same one again
 			pendingSentences.Add(sentence);
 	}
@@ -326,7 +346,9 @@ public class VoiceController : MonoBehaviour
 
 	private void SayTime()
 	{
-		DateTime time = Singleton<GameWorld>.Instance.GameDateTime.Calculate();
+		// GameDateTime.Calculate() hands back an Il2CppSystem.DateTime; there is no conversion
+		// to System.DateTime, but Hour/Minute read straight off it.
+		Il2CppSystem.DateTime time = Singleton<GameWorld>.Instance.GameDateTime.Calculate();
 		bool milTime = HEVSuitMod.Instance.milTime.Value;
 		string[] hour = GetNumberClips(milTime ? time.Hour : (time.Hour <= 12 ? time.Hour : time.Hour - 12));
 		string[] minute = GetNumberClips(time.Minute);

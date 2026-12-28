@@ -1,0 +1,54 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>com.Landonk89.hevsuitmod.server</AssemblyName>
+    <RootNamespace>HEVSuitMod.Server</RootNamespace>
+    <Description>HEV Suit server mod: registers the HEV suit item via WTT Common Lib</Description>
+    <Version>0.2.0</Version>
+    <Product>HEVSuitMod</Product>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <RepositoryUrl>https://github.com/landonk89/HEVSuitMod</RepositoryUrl>
+  </PropertyGroup>
+
+  <!-- Same SptDir resolution as the client project (see ../HEVSuitMod.csproj):
+       -p:SptDir='...' wins, then ../Spt.props (gitignored), then SPT_DIR, then the default. -->
+  <Import Project="../Spt.props" Condition="Exists('../Spt.props')" />
+
+  <PropertyGroup>
+    <SptDir Condition="'$(SptDir)' == '' and '$(SPT_DIR)' != ''">$(SPT_DIR)</SptDir>
+    <SptDir Condition="'$(SptDir)' == ''">/mnt/Secondary/Games/spt</SptDir>
+    <SptRuntimeDir>$(SptDir)/SPT_Runtime/</SptRuntimeDir>
+    <WttServerLibDir>$(SptRuntimeDir)user/mods/WTT-ServerCommonLib/</WttServerLibDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="SPTarkov.Server.Core">
+      <HintPath>$(SptRuntimeDir)SPTarkov.Server.Core.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="SPTarkov.DI">
+      <HintPath>$(SptRuntimeDir)SPTarkov.DI.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="SemanticVersioning">
+      <HintPath>$(SptRuntimeDir)SemanticVersioning.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="WTT-ServerCommonLib">
+      <HintPath>$(WttServerLibDir)WTT-ServerCommonLib.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+  </ItemGroup>
+
+  <!-- Fail with an actionable message instead of a wall of CS0006 / CS0246 when
+       SptDir does not point at a real SPT server install. -->
+  <Target Name="CheckSptInstall" BeforeTargets="ResolveReferences">
+    <Error Condition="!Exists('$(SptRuntimeDir)SPTarkov.Server.Core.dll')"
+           Text="SPT server assemblies not found under '$(SptRuntimeDir)'. Point SptDir at your SPT install with -p:SptDir='C:\Games\spt', an SPT_DIR environment variable, or a gitignored Spt.props next to the client project." />
+    <Error Condition="!Exists('$(WttServerLibDir)WTT-ServerCommonLib.dll')"
+           Text="WTT-ServerCommonLib.dll not found under '$(WttServerLibDir)'. Install WTT Common Lib (server) into your SPT install first." />
+  </Target>
+</Project>

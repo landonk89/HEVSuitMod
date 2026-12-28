@@ -1,16 +1,19 @@
 using BepInEx;
 using BepInEx.Configuration;
+using BepInEx.Unity.IL2CPP;
+using BepInEx.Unity.IL2CPP.Configuration;
 using EFT.UI;
 using HEVSuitMod.Components;
 using HEVSuitMod.Patches;
 using HEVSuitMod.Tools;
+using SPTushonka.Reflection.Commands;
 using System.IO;
 using UnityEngine;
 
 namespace HEVSuitMod;
 
 [BepInPlugin(PluginInfo.PLUGIN_GUID, PluginInfo.PLUGIN_NAME, PluginInfo.PLUGIN_VERSION)]
-public class HEVSuitMod : BaseUnityPlugin
+public class HEVSuitMod : BasePlugin
 {
 	public const float DEFAULT_PLAYBACK_DELAY = 0.25f;
 	private const string SETTINGS_SECTION_GENERAL = "General Settings";
@@ -28,27 +31,27 @@ public class HEVSuitMod : BaseUnityPlugin
 
 	public ConfigEntry<KeyboardShortcut> flashlightKey;
 	public ConfigEntry<float> globalVolume;
-	public ConfigEntry<float> ignoreDuplicateEffectsTime;
+	public ConfigEntry<float> duplicateSentenceCooldown;
 	public ConfigEntry<bool> identifyWeapon;
 	public ConfigEntry<bool> identifyAmmo;
 	public ConfigEntry<bool> milTime;
 
-#pragma warning disable IDE0051 // Don't mark Unity methods as unused
-	private void Awake()
+	// BepInEx 6's BasePlugin is not a Unity object: there is no Awake/Update lifecycle here,
+	// so everything that used to happen in Awake happens in Load(). The Debug-only Update
+	// loop lives in DebugInputController, added as a real MonoBehaviour below.
+	public override void Load()
 	{
-		if (Instance != null && Instance != this)
+		if (Instance != null)
 		{
-			Logger.LogFatal($"Attempted to create duplicate instance of {PluginInfo.PLUGIN_NAME}");
-			Destroy(this);
+			Log.LogFatal($"Attempted to create duplicate instance of {PluginInfo.PLUGIN_NAME}");
 			return;
 		}
 
-		Logger.LogInfo($"Plugin {PluginInfo.PLUGIN_NAME} is loaded!");
+		Log.LogInfo($"Plugin {PluginInfo.PLUGIN_NAME} is loaded!");
 		Assets = AssetBundle.LoadFromFile(bundlePath);
 		if (Assets == null)
 		{
-			Logger.LogFatal($"Couldn't load assetbundle, please reinstall {PluginInfo.PLUGIN_NAME}");
-			Destroy(this);
+			Log.LogFatal($"Couldn't load assetbundle, please reinstall {PluginInfo.PLUGIN_NAME}");
 			return;
 		}
 
@@ -67,11 +70,11 @@ public class HEVSuitMod : BaseUnityPlugin
 			new ConfigDescription("Volume", new AcceptableValueRange<float>(0f, 1f))
 		);
 
-		ignoreDuplicateEffectsTime = Config.Bind(
+		duplicateSentenceCooldown = Config.Bind(
 			SETTINGS_SECTION_GENERAL,
-			"Ignore duplicate events time",
-			30.0f,
-			"Don't play the same voiceline more than once within this amount of time (seconds)"
+			"Duplicate sentence cooldown",
+			10.0f,
+			"Don't play the same voice line more than once within this amount of time (seconds)"
 		);
 
 		identifyWeapon = Config.Bind(
@@ -109,41 +112,22 @@ public class HEVSuitMod : BaseUnityPlugin
 		new BodyPartProtectionPatch().Enable();
 		new PlayerKillPatch().Enable();
 
-		// Register console commands
-		ConsoleScreen.Processor.RegisterCommand<ImpulseCommand>();
+		// Register console commands. SPT 5.0's own [ConsoleCommand] attribute is an IL2CPP
+		// attribute that managed methods can't carry, so mods go through SPTushonka's
+		// registry instead: it scans a type for managed [ConsoleCommand] static methods.
+		ConsoleCommandRegistry.Initialise();
+		// RegisterCommandGroup takes a Type, not a type argument: the registry reflects over
+		// the type's static methods, and a generic type parameter can't be a type argument here.
+		ConsoleCommandRegistry.RegisterCommandGroup(typeof(ImpulseCommands));
 
 		// Only publish the singleton once everything above has succeeded, so a failed
 		// load can never leave a non-null Instance with null Assets behind.
 		Instance = this;
-	}
 
 #if DEBUG
-	// We're just using this to test stuff right now
-	private void Update()
-	{
-		if (Input.GetKeyDown(KeyCode.F1))
-			MedicalController?.UseInjector("etgchange");
-
-		if (Input.GetKeyDown(KeyCode.F2))
-			MedicalController?.UseInjector("morphine");
-
-		if (Input.GetKeyDown(KeyCode.F3))
-			MedicalController?.UseInjector("zagustin");
-
-		if (Input.GetKeyDown(KeyCode.F4))
-		{
-			VoiceController?.PlaySentenceById("MajorFracture");
-			VoiceController?.PlaySentenceById("GiveMorphine");
-		}
-
-		if (Input.GetKeyDown(KeyCode.F5))
-		{
-			VoiceController?.PlaySentenceById("HeavyBleeding");
-			VoiceController?.PlaySentenceById("GiveTourniquet");
-		}
-	}
+		AddComponent<DebugInputController>();
 #endif
-#pragma warning restore IDE0051
+	}
 
 	public void OnGameStarted()
 	{
@@ -156,10 +140,11 @@ public class HEVSuitMod : BaseUnityPlugin
 
 	public void OnGameEnded()
 	{
-		Destroy(VoiceController);
-		Destroy(Flashlight);
-		Destroy(HudController);
-		Destroy(MedicalController);
-		Destroy(ComponentContainer);
+		// BasePlugin is not a Unity object, so there is no inherited Destroy to call.
+		UnityEngine.Object.Destroy(VoiceController);
+		UnityEngine.Object.Destroy(Flashlight);
+		UnityEngine.Object.Destroy(HudController);
+		UnityEngine.Object.Destroy(MedicalController);
+		UnityEngine.Object.Destroy(ComponentContainer);
 	}
 }

@@ -4,6 +4,7 @@ using Diz.LanguageExtensions;
 using EFT;
 using EFT.HealthSystem;
 using EFT.InventoryLogic;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -12,6 +13,9 @@ namespace HEVSuitMod.Components;
 
 public class MedicalController : MonoBehaviour
 {
+	public MedicalController(IntPtr ptr) : base(ptr)
+	{
+	}
 	private readonly ManualLogSource log = BepInEx.Logging.Logger.CreateLogSource(typeof(MedicalController).FullName);
 	private readonly HashSet<IHealthEffect> activeEffects = [];
 

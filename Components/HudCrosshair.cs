@@ -1,6 +1,7 @@
 using EFT;
 using EFT.CameraControl;
 using HEVSuitMod.Types;
+using System;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -8,6 +9,9 @@ namespace HEVSuitMod.Components;
 
 public class HudCrosshair : MonoBehaviour
 {
+	public HudCrosshair(IntPtr ptr) : base(ptr)
+	{
+	}
 	//private readonly ManualLogSource log = BepInEx.Logging.Logger.CreateLogSource(typeof(HudCrosshair).FullName);
 	private Player.FirearmController currentFirearm;
 	// Cached across frames: the on-target check runs every frame, but the hit

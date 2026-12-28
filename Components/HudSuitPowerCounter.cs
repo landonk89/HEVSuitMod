@@ -11,6 +11,9 @@ namespace HEVSuitMod.Components;
 
 public class HudSuitPowerCounter : MonoBehaviour
 {
+	public HudSuitPowerCounter(IntPtr ptr) : base(ptr)
+	{
+	}
 	private readonly HudIcon[] suitIcons = new HudIcon[5]; // 3 digits[0,1,2] + fullicon[3] + emptyicon[4]
 	private Action<DamageInfo, EBodyPart, float> SuitPowerChangedHandler;
 	private Action<Item> VestItemChangedHandler;
@@ -58,9 +61,12 @@ public class HudSuitPowerCounter : MonoBehaviour
 	}
 #pragma warning restore IDE0051
 
-	private void SuitPowerChanged(DamageInfo? damageInfo)
+	// DamageInfo is an Il2CppValueType — a class in C# terms — so it is already nullable and
+	// "DamageInfo?" would only be a nullable annotation (CS8632 with Nullable disabled).
+	private void SuitPowerChanged(DamageInfo damageInfo)
 	{
-		// TODO: This will eventually be the HEV suit itself, using a Strandhogg for testing right now
+		// Suit power = durability of the armour plates carried in the HEV suit vest (a
+		// server-registered Strandhogg rig clone; see Server/db/CustomItems/hevsuit.json)
 		float currentDurability = 0f, maxDurability = 0f;
 		//if (GamePlayerOwner.MyPlayer.Equipment.GetSlot(EquipmentSlot.TacticalVest).ContainedItem is not Vest vest)
 		if (!ItemUtils.TryGetEquipment(EquipmentSlot.TacticalVest, out Vest vest))
@@ -90,7 +96,8 @@ public class HudSuitPowerCounter : MonoBehaviour
 		int normalized = Mathf.FloorToInt(currentDurability / maxDurability * 100f);
 		SuitFull.Image.fillAmount = normalized / 100f;
 		Hud.IconSetDigits(SuitNumbers, normalized);
-		if (damageInfo == null || damageInfo.Value.DidArmorDamage < 0.01)
+		// DamageInfo is an Il2CppValueType: a class in C# terms, so there is no .Value.
+		if (damageInfo == null || damageInfo.DidArmorDamage < 0.01)
 			return; // Don't highlight unless it was noticeable
 
 		// HL1 doesn't set suit to red, TODO: check hl1 code to confirm

@@ -8,25 +8,59 @@
 # accepted as a fallback, with a warning.
 #
 # Usage:
-#   ./build-bundle.sh [repo-path] [--deploy]
-#     repo-path   HEVSuitAssets checkout (default: ../HEVSuitAssets next to this script)
-#     --deploy    also copy the bundle into the SPT plugin directory
+#   ./build-bundle.sh [repo-path] [--deploy] [--deploy-server]
+#     repo-path        HEVSuitAssets checkout (default: ../HEVSuitAssets next to this script)
+#     --deploy         also copy the bundle into the SPT plugin directory
+#     --deploy-server  build + copy the server mod (DLL + db/) into the SPT server's
+#                      user/mods/HEVSuitMod; independent of the Unity bundle build
 #
 # Environment overrides:
 #   UNITY_EDITOR   explicit editor binary path (skips auto-detection)
-#   SPT_DIR        SPT install root used by --deploy (default: /mnt/Secondary/Games/spt)
+#   SPT_DIR        SPT install root used by --deploy / --deploy-server
+#                  (default: /mnt/Secondary/Games/SPT5, the SPT 5.0 install)
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$SCRIPT_DIR/../HEVSuitAssets"
 DEPLOY=0
+DEPLOY_SERVER=0
 for arg in "$@"; do
 	case "$arg" in
 		--deploy) DEPLOY=1 ;;
+		--deploy-server) DEPLOY_SERVER=1 ;;
 		-*) echo "error: unknown option '$arg'" >&2; exit 2 ;;
 		*) REPO="$arg" ;;
 	esac
 done
+
+# Build the server mod and copy DLL + db/ into the SPT server's mods folder.
+deploy_server_mod() {
+	SPT="${SPT_DIR:-/mnt/Secondary/Games/SPT5}"
+	MODS="$SPT/SPT_Runtime/user/mods/HEVSuitMod"
+	echo "building server mod..."
+	# Build against the same install we deploy into: the server csproj resolves its
+	# SPTarkov and WTT-ServerCommonLib references from there.
+	dotnet build "$SCRIPT_DIR/Server/HEVSuitMod.Server.csproj" -c Release \
+		-p:SptDir="$SPT" \
+		-p:WttServerLibDir="$SPT/SPT_Runtime/user/mods/WTT-ServerCommonLib/"
+	DLL="$SCRIPT_DIR/Server/bin/Release/net10.0/com.Landonk89.hevsuitmod.server.dll"
+	if [[ ! -f "$DLL" ]]; then
+		echo "error: server build output not found at '$DLL'" >&2
+		exit 1
+	fi
+	mkdir -p "$MODS"
+	cp "$DLL" "$MODS/"
+	rm -rf "$MODS/db"
+	cp -r "$SCRIPT_DIR/Server/db" "$MODS/"
+	echo "deployed server mod to $MODS (DLL + db/)"
+}
+
+# --deploy-server alone needs no Unity project, so handle it before the
+# bundle-build prerequisites; with --deploy as well, run it after the bundle.
+if [[ $DEPLOY_SERVER -eq 1 && $DEPLOY -eq 0 ]]; then
+	deploy_server_mod
+	exit 0
+fi
 
 if [[ ! -d "$REPO" ]]; then
 	echo "error: HEVSuitAssets repo not found at '$REPO' (pass its path as the first argument)" >&2
@@ -92,12 +126,17 @@ fi
 echo "built:  $BUNDLE ($(du -h "$BUNDLE" | cut -f1))"
 
 if [[ $DEPLOY -eq 1 ]]; then
-	SPT="${SPT_DIR:-/mnt/Secondary/Games/spt}"
+	SPT="${SPT_DIR:-/mnt/Secondary/Games/SPT5}"
 	DEST="$SPT/BepInEx/plugins/HEVSuitMod"
-	if [[ -d "$DEST" ]]; then
+	if [[ -d "$SPT/BepInEx/plugins" ]]; then
+		mkdir -p "$DEST"
 		cp "$BUNDLE" "$DEST/"
 		echo "deployed to $DEST/"
 	else
-		echo "warning: --deploy given but '$DEST' does not exist; bundle left in place" >&2
+		echo "warning: --deploy given but '$SPT/BepInEx/plugins' does not exist; bundle left in place" >&2
 	fi
+fi
+
+if [[ $DEPLOY_SERVER -eq 1 ]]; then
+	deploy_server_mod
 fi

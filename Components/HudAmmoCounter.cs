@@ -10,6 +10,9 @@ namespace HEVSuitMod.Components;
 
 public class HudAmmoCounter : MonoBehaviour
 {
+	public HudAmmoCounter(IntPtr ptr) : base(ptr)
+	{
+	}
 	private readonly ManualLogSource log = BepInEx.Logging.Logger.CreateLogSource(typeof(HudAmmoCounter).FullName);
 	private readonly HudIcon[] ammoIcons = new HudIcon[4]; // 3 digits[0,1,2] + icon[3]
 	private IHandsController currentHandsController;

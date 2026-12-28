@@ -1,6 +1,7 @@
 using EFT;
 using EFT.Ballistics;
 using HEVSuitMod.Types;
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -9,20 +10,13 @@ namespace HEVSuitMod.Components;
 
 public class HudDamageIndicators : MonoBehaviour
 {
+	public HudDamageIndicators(IntPtr ptr) : base(ptr)
+	{
+	}
 	private readonly HudIcon[] indicators = new HudIcon[4]; // Order: Up, Right, Down, Left
 	private HudController Hud => HEVSuitMod.Instance.HudController;
 
-	private Dictionary<int, HudIcon[]> Directions => new()
-	{
-		[0] = [indicators[0]], // Front
-		[1] = [indicators[0], indicators[1]], // Front-Right
-		[2] = [indicators[1]], // Right
-		[3] = [indicators[1], indicators[2]], // Back-Right
-		[4] = [indicators[2]], // Back
-		[5] = [indicators[2], indicators[3]], // Back-Left
-		[6] = [indicators[3]], // Left
-		[7] = [indicators[3], indicators[0]] // Front-Left
-	};
+	private readonly Dictionary<int, HudIcon[]> directions = [];
 
 #pragma warning disable IDE0051
 	private void Awake()
@@ -35,14 +29,22 @@ public class HudDamageIndicators : MonoBehaviour
 		foreach (Image image in indicatorImg)
 			image.color = Color.clear; // Start transparent
 
+		directions[0] = [indicators[0]]; // Front
+		directions[1] = [indicators[0], indicators[1]]; // Front-Right
+		directions[2] = [indicators[1]]; // Right
+		directions[3] = [indicators[1], indicators[2]]; // Back-Right
+		directions[4] = [indicators[2]]; // Back
+		directions[5] = [indicators[2], indicators[3]]; // Back-Left
+		directions[6] = [indicators[3]]; // Left
+		directions[7] = [indicators[3], indicators[0]]; // Front-Left
+
 		GamePlayerOwner.MyPlayer.BeingHitAction += OnPlayerHit;
 	}
 
 	private void OnDestroy()
 	{
 		Player player = GamePlayerOwner.MyPlayer;
-		if (player != null)
-			player.BeingHitAction -= OnPlayerHit;
+		player?.BeingHitAction -= OnPlayerHit;
 	}
 
 	private void Update()
@@ -110,7 +112,7 @@ public class HudDamageIndicators : MonoBehaviour
 
 		// Decide which hit indicators to show based on angle
 		int dirIndex = Mathf.FloorToInt((angle + 22.5f) % 360f / 45f);
-		foreach (var indicator in Directions[dirIndex])
+		foreach (var indicator in directions[dirIndex])
 		{
 			indicator.Timer = 0f; // In case it's already active, reset Timer
 			indicator.State = EHudIconState.Active;

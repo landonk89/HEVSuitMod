@@ -1,0 +1,26 @@
+{
+	"6948f1c20000000000000001": {
+		"itemTplToClone": "61bcc89aef0f505f0c6cd0fc",
+		"newName": "item_equipment_rig_hevsuit",
+		"parentId": "5448e5284bdc2dcb718b4567",
+		"overrideProperties": {
+			"Weight": 4.5,
+			"ExaminedByDefault": true,
+			"Prefab": {
+				"path": "assets/content/items/equipment/rig_strandhogg/item_equipment_rig_strandhogg.bundle",
+				"rcid": ""
+			}
+		},
+		"locales": {
+			"en": {
+				"name": "HEV Suit",
+				"shortName": "HEV Suit",
+				"description": "Hazardous Enviro Suit. Mark V armored suit with integrated life support, radiation protection, and a built-in HUD. Issue of Black Mesa security personnel."
+			}
+		},
+		"inheritParentData": true,
+		"inheritExtensionData": true,
+		"registerInHandbook": false,
+		"registerInFleaPrices": false
+	}
+}

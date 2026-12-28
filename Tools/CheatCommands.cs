@@ -1,6 +1,7 @@
 using BepInEx.Logging;
 using Comfort.Common;
 using Diz.Jobs;
+using Diz.LanguageExtensions;
 using EFT;
 using EFT.HealthSystem;
 using EFT.InventoryLogic;
@@ -23,6 +24,10 @@ public static class CheatCommands
 
 	// Stack size for the loose ammo given to singly loaded weapons.
 	private const int LOOSE_AMMO_STACK_SIZE = 30;
+
+	// Template id of the HEV suit custom item registered by the server mod
+	// (Server/db/CustomItems/hevsuit.json — a Strandhogg rig clone). Keep in sync.
+	private const string HEV_SUIT_TEMPLATE_ID = "6948f1c20000000000000001";
 
 	// The same body parts FullHealthRegenerationEffect restores — everything except Common.
 	private static readonly EBodyPart[] RestoredBodyParts =
@@ -200,11 +205,10 @@ public static class CheatCommands
 	private static List<MongoID> ConcreteAmmoTemplateIds(IEnumerable<ItemFilter> filters)
 	{
 		ItemFactory itemFactory = Singleton<ItemFactory>.Instance;
-		return filters
+		return [.. filters
 			.SelectMany(filter => filter.Filter)
 			.Where(templateId => itemFactory.ItemTemplates.TryGetValue(templateId, out ItemTemplate template) && template._type == NodeType.Item)
-			.Distinct()
-			.ToList();
+			.Distinct()];
 	}
 
 	private static Magazine CreateMagazine(ItemFactory itemFactory, Player player, Slot magazineSlot, List<Item> createdItems)
@@ -236,8 +240,7 @@ public static class CheatCommands
 	private static Magazine PrepareReloadMagazine(ItemFactory itemFactory, Player player, Slot magazineSlot, List<MongoID> chamberAmmoTemplateIds, List<Item> createdItems, out MongoID loadedAmmoTemplateId)
 	{
 		loadedAmmoTemplateId = default;
-		IFirearmHandsController hands = player.HandsController as IFirearmHandsController;
-		if (hands == null || !hands.CanStartReload())
+		if (player.HandsController is not IFirearmHandsController hands || !hands.CanStartReload())
 			return null;
 
 		List<MongoID> magazineTemplateIds = ConcreteAmmoTemplateIds(magazineSlot.Filters);
@@ -245,8 +248,7 @@ public static class CheatCommands
 			return null;
 
 		MongoID magazineTemplateId = magazineTemplateIds.PickRandom();
-		Magazine magazine = itemFactory.GetPresetItem(magazineTemplateId.ToString()) as Magazine;
-		if (magazine == null)
+		if (itemFactory.GetPresetItem(magazineTemplateId.ToString()) is not Magazine magazine)
 			return null;
 		Learn(player, magazineTemplateId);
 
@@ -301,14 +303,13 @@ public static class CheatCommands
 	/// </summary>
 	private static void StartWeaponReload(Player player, Magazine magazine)
 	{
-		IFirearmHandsController hands = player.HandsController as IFirearmHandsController;
-		if (hands == null || !hands.CanStartReload())
+		if (player.HandsController is not IFirearmHandsController hands || !hands.CanStartReload())
 		{
 			log.LogWarning("GiveAmmo() - weapon is busy; the new magazine stays in the inventory.");
 			return;
 		}
 
-		hands.ReloadMag(magazine, null, (IResult result) =>
+		hands.ReloadMag(magazine, null, result =>
 		{
 			if (result != null && result.Failed)
 				log.LogWarning($"GiveAmmo() - magazine reload failed: {result}");
@@ -422,12 +423,16 @@ public static class CheatCommands
 		if (createdItems.Count == 0)
 			return;
 
-		List<ResourceKey> prefabPaths = createdItems
+		// 5.0's ObjectsFactory takes an Il2Cpp ICollection<ResourceKey>, so the paths have to be
+		// collected into an Il2CppSystem list instead of a managed one.
+		Il2CppSystem.Collections.Generic.List<ResourceKey> prefabPaths = new();
+		foreach (string path in createdItems
 			.SelectMany(item => item.GetPrefabPathsWithChildren())
 			.Where(path => !string.IsNullOrEmpty(path))
-			.Distinct()
-			.Select(path => new ResourceKey { path = path })
-			.ToList();
+			.Distinct())
+		{
+			prefabPaths.Add(new ResourceKey { path = path });
+		}
 
 		try
 		{
@@ -435,6 +440,7 @@ public static class CheatCommands
 				ObjectsFactory.PoolsCategory.Raid,
 				ObjectsFactory.AssemblyType.Local,
 				prefabPaths,
+				// JobYieldPriority.Low is a YieldDelegate property in 5.0, not an enum value.
 				JobYieldPriority.Low);
 		}
 		catch (Exception exception)
@@ -443,10 +449,50 @@ public static class CheatCommands
 		}
 	}
 
+	/// <summary>
+	/// Gives the local player the HEV suit and equips it in the tactical vest slot.
+	/// Best effort: needs the server mod's item template (see HEV_SUIT_TEMPLATE_ID);
+	/// an already-equipped vest is swapped out into the inventory grid.
+	/// </summary>
+	public static void GiveHevSuit()
+	{
+		Player player = GamePlayerOwner.MyPlayer;
+		if (player == null)
+		{
+			log.LogError("GiveHevSuit() - no local player.");
+			return;
+		}
+
+		Item hevSuit = Singleton<ItemFactory>.Instance.GetPresetItem(HEV_SUIT_TEMPLATE_ID);
+		if (hevSuit == null)
+		{
+			log.LogError($"GiveHevSuit() - template '{HEV_SUIT_TEMPLATE_ID}' not found; is the HEVSuitMod server mod deployed?");
+			return;
+		}
+
+		// The suit has to live in the inventory before it can move into a slot.
+		OperationResult<GridAddResult> addResult = player.Inventory.SortingTable.Grid.AddAnywhere(hevSuit, EErrorHandlingType.Log);
+		if (!addResult.Succeeded)
+		{
+			log.LogError("GiveHevSuit() - no room in the inventory for the HEV suit.");
+			return;
+		}
+
+		Slot vestSlot = player.Equipment.GetSlot(EquipmentSlot.TacticalVest);
+		OperationResult<IOperationResult> equipResult = ItemManipulator.EquipItemInSlot(vestSlot, hevSuit, player.InventoryController, simulate: false);
+		if (equipResult.Failed)
+			log.LogError($"GiveHevSuit() - equipping failed: {equipResult.Error?.GetType().Name}");
+		else
+			ConsoleScreen.Log("HEV Suit equipped.");
+	}
+
 	private static void Learn(Player player, MongoID templateId)
 	{
 		Profile profile = player.Profile;
-		if (profile?.Encyclopedia != null && !profile.Encyclopedia.ContainsKey(templateId))
+		Encyclopedia encyclopedia = profile?.Encyclopedia;
+		// 5.0 replaced Profile.Encyclopedia's Dictionary<MongoID, bool> with an Encyclopedia
+		// object that no longer exposes ContainsKey; _examineData is the dictionary it wraps.
+		if (encyclopedia?._examineData != null && !encyclopedia._examineData.ContainsKey(templateId))
 		{
 			profile.LearnInEncyclopedia(templateId);
 		}
@@ -675,7 +721,7 @@ public static class CheatCommands
 		}
 
 		ISearchController search = player.InventoryController?.SearchController;
-		StringBuilder sb = new StringBuilder();
+		StringBuilder sb = new();
 		sb.AppendLine("=== HEVSuitMod inventory dump ===");
 
 		int gridNumber = 0;

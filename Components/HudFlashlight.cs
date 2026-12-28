@@ -1,4 +1,5 @@
 using HEVSuitMod.Types;
+using System;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -6,6 +7,9 @@ namespace HEVSuitMod.Components;
 
 public class HudFlashlight : MonoBehaviour
 {
+	public HudFlashlight(IntPtr ptr) : base(ptr)
+	{
+	}
 	private readonly HudIcon[] flashlightIcons = new HudIcon[3];
 	private HudIcon FullIcon => flashlightIcons[1];
 	private HudIcon BeamIcon => flashlightIcons[2];

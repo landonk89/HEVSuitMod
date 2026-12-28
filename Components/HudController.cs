@@ -4,7 +4,9 @@ using EFT;
 using EFT.InventoryLogic;
 using EFT.UI.Screens;
 using EFT.Utilities;
+using HEVSuitMod.Tools;
 using HEVSuitMod.Types;
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -12,6 +14,9 @@ namespace HEVSuitMod.Components;
 
 public class HudController : MonoBehaviour
 {
+	public HudController(IntPtr ptr) : base(ptr)
+	{
+	}
 	public const float AMMO_RATIO_CRITICAL = 0.2f; // 20% left in mag+chamber
 	public const int HEALTH_CRITICAL = 20;
 	public const int MAX_NOTIFY_ICONS = 7; // The area fits 7 images at 100x100 comfortably
@@ -344,7 +349,8 @@ public class HudController : MonoBehaviour
 			return ResourcesCache.Pop<Sprite>("What");
 		}
 
-		ItemIcon generatedImage = Singleton<ItemIconCreator>.Instance.GetItemIcon(item, gridSize);
+		// 5.0 takes the grid size by ref (it was by value in 4.1).
+		ItemIcon generatedImage = Singleton<ItemIconCreator>.Instance.GetItemIcon(item, ref gridSize);
 		if (generatedImage?.Sprite == null)
 			return null; // Icon is still being generated asynchronously, retry next frame
 

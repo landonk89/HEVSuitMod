@@ -1,6 +1,8 @@
 using EFT;
 using EFT.Ballistics;
+using HEVSuitMod.Tools;
 using HEVSuitMod.Types;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -10,6 +12,9 @@ namespace HEVSuitMod.Components;
 
 public class HudDamageTypes : MonoBehaviour
 {
+	public HudDamageTypes(IntPtr ptr) : base(ptr)
+	{
+	}
 	private Sprite bulletDamage;
 	private Sprite coldDamage;
 	private Sprite fireDamage;
@@ -54,14 +59,15 @@ public class HudDamageTypes : MonoBehaviour
 		if (activeIcons.Count == 0)
 			return;
 
-		foreach (HudIcon icon in activeIcons.ToArray()) // Copy to avoid modification during iteration
+		for (int i = activeIcons.Count - 1; i >= 0; i--) // Reverse: safe to Remove during iteration, no copy needed
 		{
+			HudIcon icon = activeIcons[i];
 			icon.Timer += Time.deltaTime;
 			icon.Image.color = Color.Lerp(Color.clear, Hud.hudColorActive, (Mathf.Sin(icon.Timer * 4f) + 1f) * 0.5f);
 			if (icon.Timer >= HudController.DMG_NOTIFY_TIME)
 			{
 				Destroy(icon.Image.gameObject);
-				activeIcons.Remove(icon);
+				activeIcons.RemoveAt(i);
 			}
 		}
 	}

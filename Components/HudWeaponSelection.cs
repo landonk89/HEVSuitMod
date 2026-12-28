@@ -15,6 +15,9 @@ namespace HEVSuitMod.Components;
 
 public class HudWeaponSelection : MonoBehaviour
 {
+	public HudWeaponSelection(IntPtr ptr) : base(ptr)
+	{
+	}
 	private class WeaponSelection
 	{
 		public GameObject selectedImg;
