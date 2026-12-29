@@ -111,6 +111,7 @@ public class HEVSuitMod : BasePlugin
 		new PickupLootPatch().Enable();
 		new BodyPartProtectionPatch().Enable();
 		new PlayerKillPatch().Enable();
+		new SuitRigLayoutPatch().Enable();
 
 		// Register console commands. SPT 5.0's own [ConsoleCommand] attribute is an IL2CPP
 		// attribute that managed methods can't carry, so mods go through SPTushonka's

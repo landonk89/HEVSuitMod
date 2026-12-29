@@ -10,7 +10,7 @@ but my modelling/texturing skills are extremely limited, so this is a learning p
 
 This is the first version that I consider somewhat functional.
 
-* Hud mostly works (suit counter uses tactical vest slot, tested with strandhogg).
+* Hud mostly works (the suit-power counter shows the suit's built-in armour durability).
 * Taking damage will display the direction it came from and type (like bullets, barbed wire, fire, etc etc)
 * Major injuries will play a voiceline and automatically inject a relevant stim like morphine (doesn't need to be on your pmc)
 * A crosshair shows where your bullets will hit in the world and highlight red when over a player/bot
@@ -18,6 +18,20 @@ This is the first version that I consider somewhat functional.
 * Picking up items in the world will display a notification icon on the right side
 * Weapon selection will show an icon and ammo level of the weapon at the top
 * Pressing the raid timer key ('O' by default) makes the HEV voice announce the remaining raid time
+
+## Getting the HEV suit
+
+The suit is a custom item registered by the server mod, so the server mod must be deployed first: copy `Server/bin/Release/net10.0/com.Landonk89.hevsuitmod.server.dll` and the `Server/db/` folder into `<SPT>/SPT_Runtime/user/mods/HEVSuitMod/`, then restart the SPT server. (`./build-bundle.sh --deploy-server` builds the server mod and copies both for you.)
+
+With the server mod running, the suit can be obtained three ways:
+
+* **Ragman** sells it at loyalty level 1 for ₽30,000, unlimited stock.
+* It appears in the **Collection** (handbook) under rigs.
+* **Flea-market** bot listings show up once you reach flea-market level 15.
+
+And if you just want it now: in-raid, run `impulse 103` in the console to spawn and equip the suit instantly. (`impulse 1` plays a random voice line, `impulse 101` restores health/ammo/magazines, `impulse 102` dumps inventory state to the BepInEx log.)
+
+The suit has **built-in armour** — class 5, Heavy, Combined material, 100 durability — covering the torso, arms, legs, and neck (20 armour zones; deliberately no head, so helmets still matter). There are no plate or soft-armour slots to fill or upgrade: the protection is part of the suit itself, and the HUD suit-power counter tracks its durability as it takes hits. Its 8 storage pouches are each one cell larger in every direction than the Strandhogg rig it is cloned from (1x3→2x4, 1x1→2x2, 2x2→3x3), and the mod re-packs them on the rig card so the enlarged pouches don't overlap, resizing the equipment-screen rows and the container window around the packed card. Everything is tunable in `Server/db/CustomItems/hevsuit.json` (`armorClass`, `Durability`/`MaxDurability`, `armorColliders`, `Grids`).
 
 ## Building and installing
 

@@ -27,7 +27,8 @@ public static class CheatCommands
 
 	// Template id of the HEV suit custom item registered by the server mod
 	// (Server/db/CustomItems/hevsuit.json — a Strandhogg rig clone). Keep in sync.
-	private const string HEV_SUIT_TEMPLATE_ID = "6948f1c20000000000000001";
+	// Also used by GiveHevSuit and SuitRigLayoutPatch.
+	internal const string HEV_SUIT_TEMPLATE_ID = "6948f1c20000000000000001";
 
 	// The same body parts FullHealthRegenerationEffect restores — everything except Common.
 	private static readonly EBodyPart[] RestoredBodyParts =

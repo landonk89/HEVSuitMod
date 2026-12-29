@@ -65,10 +65,13 @@ public class HudSuitPowerCounter : MonoBehaviour
 	// "DamageInfo?" would only be a nullable annotation (CS8632 with Nullable disabled).
 	private void SuitPowerChanged(DamageInfo damageInfo)
 	{
-		// Suit power = durability of the armour plates carried in the HEV suit vest (a
-		// server-registered Strandhogg rig clone; see Server/db/CustomItems/hevsuit.json)
+		// Suit power = the HEV suit's own armour durability. The suit's template carries
+		// MaxDurability > 0 && armorClass > 0, so the Vest ctor attaches Repairable + Buff +
+		// ArmorComponent and the suit's armour lives on the suit itself (see
+		// Server/db/CustomItems/hevsuit.json). Other tactical-vest items (e.g. a plate
+		// carrier) have no own armour, so fall back to summing the armoured children in
+		// their slots.
 		float currentDurability = 0f, maxDurability = 0f;
-		//if (GamePlayerOwner.MyPlayer.Equipment.GetSlot(EquipmentSlot.TacticalVest).ContainedItem is not Vest vest)
 		if (!ItemUtils.TryGetEquipment(EquipmentSlot.TacticalVest, out Vest vest))
 		{
 			SuitFull.Image.fillAmount = 0f;
@@ -76,13 +79,21 @@ public class HudSuitPowerCounter : MonoBehaviour
 			return;
 		}
 
-		foreach (Slot slot in vest.Slots)
+		if (vest.Repairable != null)
 		{
-			if (slot.ContainedItem is not ArmoredEquipment component)
-				continue;
+			currentDurability = vest.Repairable.Durability;
+			maxDurability = vest.Repairable.MaxDurability;
+		}
+		else
+		{
+			foreach (Slot slot in vest.Slots)
+			{
+				if (slot.ContainedItem is not ArmoredEquipment component)
+					continue;
 
-			currentDurability += component.Repairable.Durability;
-			maxDurability += component.Repairable.MaxDurability;
+				currentDurability += component.Repairable.Durability;
+				maxDurability += component.Repairable.MaxDurability;
+			}
 		}
 
 		// Shouldn't happen, but we don't want the possibility of a divide by zero
