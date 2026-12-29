@@ -1,26 +1,239 @@
 {
-	"6948f1c20000000000000001": {
-		"itemTplToClone": "61bcc89aef0f505f0c6cd0fc",
-		"newName": "item_equipment_rig_hevsuit",
-		"parentId": "5448e5284bdc2dcb718b4567",
-		"overrideProperties": {
-			"Weight": 4.5,
-			"ExaminedByDefault": true,
-			"Prefab": {
-				"path": "assets/content/items/equipment/rig_strandhogg/item_equipment_rig_strandhogg.bundle",
-				"rcid": ""
-			}
-		},
-		"locales": {
-			"en": {
-				"name": "HEV Suit",
-				"shortName": "HEV Suit",
-				"description": "Hazardous Enviro Suit. Mark V armored suit with integrated life support, radiation protection, and a built-in HUD. Issue of Black Mesa security personnel."
-			}
-		},
-		"inheritParentData": true,
-		"inheritExtensionData": true,
-		"registerInHandbook": false,
-		"registerInFleaPrices": false
-	}
+    "6948f1c20000000000000001": {
+        "itemTplToClone": "61bcc89aef0f505f0c6cd0fc",
+        "newName": "item_equipment_rig_hevsuit",
+        "parentId": "5448e5284bdc2dcb718b4567",
+        "overrideProperties": {
+            "Weight": 4.5,
+            "ExaminedByDefault": true,
+            "Prefab": {
+                "path": "assets/content/items/equipment/rig_strandhogg/item_equipment_rig_strandhogg.bundle",
+                "rcid": ""
+            },
+            "armorClass": "5",
+            "ArmorType": "Heavy",
+            "ArmorMaterial": "Combined",
+            "Durability": 100,
+            "MaxDurability": 100,
+            "armorColliders": [
+                "RibcageUp",
+                "RibcageLow",
+                "SpineTop",
+                "SpineDown",
+                "LeftSideChestUp",
+                "LeftSideChestDown",
+                "RightSideChestUp",
+                "RightSideChestDown",
+                "Pelvis",
+                "PelvisBack",
+                "NeckFront",
+                "NeckBack",
+                "LeftUpperArm",
+                "LeftForearm",
+                "RightUpperArm",
+                "RightForearm",
+                "LeftThigh",
+                "LeftCalf",
+                "RightThigh",
+                "RightCalf"
+            ],
+            "armorPlateColliders": [],
+            "Slots": [],
+            "Grids": [
+                {
+                    "_name": "1",
+                    "_id": "61bcc89aef0f505f0c6cd0fe",
+                    "_parent": "6948f1c20000000000000001",
+                    "_props": {
+                        "filters": [
+                            {
+                                "ExcludedFilter": ["5448bf274bdc2dfc2f8b456a"],
+                                "Filter": ["54009119af1c881c07000029"]
+                            }
+                        ],
+                        "cellsH": 2,
+                        "cellsV": 4,
+                        "minCount": 0,
+                        "maxCount": 0,
+                        "maxWeight": 0,
+                        "isSortingTable": false
+                    },
+                    "_proto": "55d329c24bdc2d892f8b4567"
+                },
+                {
+                    "_name": "2",
+                    "_id": "61bcc89aef0f505f0c6cd0ff",
+                    "_parent": "6948f1c20000000000000001",
+                    "_props": {
+                        "filters": [
+                            {
+                                "ExcludedFilter": ["5448bf274bdc2dfc2f8b456a"],
+                                "Filter": ["54009119af1c881c07000029"]
+                            }
+                        ],
+                        "cellsH": 2,
+                        "cellsV": 4,
+                        "minCount": 0,
+                        "maxCount": 0,
+                        "maxWeight": 0,
+                        "isSortingTable": false
+                    },
+                    "_proto": "55d329c24bdc2d892f8b4567"
+                },
+                {
+                    "_name": "3",
+                    "_id": "61bcc89aef0f505f0c6cd100",
+                    "_parent": "6948f1c20000000000000001",
+                    "_props": {
+                        "filters": [
+                            {
+                                "ExcludedFilter": ["5448bf274bdc2dfc2f8b456a"],
+                                "Filter": ["54009119af1c881c07000029"]
+                            }
+                        ],
+                        "cellsH": 2,
+                        "cellsV": 4,
+                        "minCount": 0,
+                        "maxCount": 0,
+                        "maxWeight": 0,
+                        "isSortingTable": false
+                    },
+                    "_proto": "55d329c24bdc2d892f8b4567"
+                },
+                {
+                    "_name": "4",
+                    "_id": "61bcc89aef0f505f0c6cd101",
+                    "_parent": "6948f1c20000000000000001",
+                    "_props": {
+                        "filters": [
+                            {
+                                "ExcludedFilter": ["5448bf274bdc2dfc2f8b456a"],
+                                "Filter": ["54009119af1c881c07000029"]
+                            }
+                        ],
+                        "cellsH": 2,
+                        "cellsV": 2,
+                        "minCount": 0,
+                        "maxCount": 0,
+                        "maxWeight": 0,
+                        "isSortingTable": false
+                    },
+                    "_proto": "55d329c24bdc2d892f8b4567"
+                },
+                {
+                    "_name": "5",
+                    "_id": "61bcc89aef0f505f0c6cd102",
+                    "_parent": "6948f1c20000000000000001",
+                    "_props": {
+                        "filters": [
+                            {
+                                "ExcludedFilter": ["5448bf274bdc2dfc2f8b456a"],
+                                "Filter": ["54009119af1c881c07000029"]
+                            }
+                        ],
+                        "cellsH": 2,
+                        "cellsV": 2,
+                        "minCount": 0,
+                        "maxCount": 0,
+                        "maxWeight": 0,
+                        "isSortingTable": false
+                    },
+                    "_proto": "55d329c24bdc2d892f8b4567"
+                },
+                {
+                    "_name": "6",
+                    "_id": "61bcc89aef0f505f0c6cd103",
+                    "_parent": "6948f1c20000000000000001",
+                    "_props": {
+                        "filters": [
+                            {
+                                "ExcludedFilter": ["5448bf274bdc2dfc2f8b456a"],
+                                "Filter": ["54009119af1c881c07000029"]
+                            }
+                        ],
+                        "cellsH": 2,
+                        "cellsV": 2,
+                        "minCount": 0,
+                        "maxCount": 0,
+                        "maxWeight": 0,
+                        "isSortingTable": false
+                    },
+                    "_proto": "55d329c24bdc2d892f8b4567"
+                },
+                {
+                    "_name": "7",
+                    "_id": "61bcc89aef0f505f0c6cd104",
+                    "_parent": "6948f1c20000000000000001",
+                    "_props": {
+                        "filters": [
+                            {
+                                "ExcludedFilter": ["5448bf274bdc2dfc2f8b456a"],
+                                "Filter": ["54009119af1c881c07000029"]
+                            }
+                        ],
+                        "cellsH": 2,
+                        "cellsV": 2,
+                        "minCount": 0,
+                        "maxCount": 0,
+                        "maxWeight": 0,
+                        "isSortingTable": false
+                    },
+                    "_proto": "55d329c24bdc2d892f8b4567"
+                },
+                {
+                    "_name": "8",
+                    "_id": "61bcc89bef0f505f0c6cd105",
+                    "_parent": "6948f1c20000000000000001",
+                    "_props": {
+                        "filters": [
+                            {
+                                "ExcludedFilter": ["5448bf274bdc2dfc2f8b456a"],
+                                "Filter": ["54009119af1c881c07000029"]
+                            }
+                        ],
+                        "cellsH": 3,
+                        "cellsV": 3,
+                        "minCount": 0,
+                        "maxCount": 0,
+                        "maxWeight": 0,
+                        "isSortingTable": false
+                    },
+                    "_proto": "55d329c24bdc2d892f8b4567"
+                }
+            ]
+        },
+        "locales": {
+            "en": {
+                "name": "HEV Suit",
+                "shortName": "HEV Suit",
+                "description": "The Mark V Hazardous Environment Suit has been redesigned for comfort and utility."
+            }
+        },
+        "inheritParentData": true,
+        "inheritExtensionData": true,
+        "addtoTraders": true,
+        "traders": {
+            "ragman": {
+                "6948f1c20000000000000010": {
+                    "barterSettings": {
+                        "loyalLevel": 1,
+                        "unlimitedCount": true,
+                        "stackObjectsCount": 1
+                    },
+                    "barters": [
+                        {
+                            "_tpl": "5449016a4bdc2d6f028b456f",
+                            "count": 30000,
+                            "level": 1
+                        }
+                    ]
+                }
+            }
+        },
+        "registerInHandbook": true,
+        "handbookParentId": "GEAR_RIGS",
+        "handbookPriceRoubles": 30000,
+        "registerInFleaPrices": true,
+        "fleaPriceRoubles": 30000
+    }
 }

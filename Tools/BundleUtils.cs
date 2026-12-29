@@ -16,10 +16,16 @@ public static class BundleUtils
 	/// UnityEngine.Object. UnboxValue re-wraps the pointer as T after verifying the real
 	/// IL2CPP class, which is exactly what Unity's own LoadAssetWithSubAssets<T> does
 	/// internally, so a plain (T) cast is not enough.
+	///
+	/// The name-only overload is not enough either: a texture imported as a Sprite is
+	/// bundled twice under its asset path (the Texture2D entry first, the Sprite second),
+	/// and the non-generic lookup resolves the duplicate to the Texture2D. Passing the
+	/// expected type makes the native side pick the matching entry — the same thing
+	/// Unity's generic LoadAsset<T> did on Mono.
 	/// </summary>
 	public static T LoadAsset<T>(this AssetBundle bundle, string name) where T : UnityEngine.Object
 	{
-		return IL2CPP.UnboxValue<T>(bundle.LoadAsset(name));
+		return IL2CPP.UnboxValue<T>(bundle.LoadAsset(name, typeof(T)));
 	}
 
 	// Simple tree node

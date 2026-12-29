@@ -225,9 +225,19 @@ public class VoiceController : MonoBehaviour
 				continue;
 			}
 
-			AudioClip clip = Assets.LoadAsset<AudioClip>(allFiles[assetIndex]);
+			// Same UnboxValue behavior as SentenceParser: null means missing, the throw means
+			// wrong type; fold both into the skip path.
+			AudioClip clip;
+			try
+			{
+				clip = Assets.LoadAsset<AudioClip>(allFiles[assetIndex]);
+			}
+			catch (InvalidCastException)
+			{
+				clip = null;
+			}
 			if (clip == null)
-				continue; // The name exists in the bundle but isn't an AudioClip.
+				continue;
 			clips.Add(new HEVAudioClip(clip, 1, 0f, 1f, HEVSuitMod.Instance.globalVolume.Value, 0f));
 		}
 

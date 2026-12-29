@@ -72,8 +72,9 @@ public class SentenceParser
 	// HEVSentence:
 	// The first word is the event name or itemId like 'Death' or '5926bb2186f7744b1c6c6e60'
 	// Then each sound filename is placed in line with tags before it enclosed in square brackets [ ], each tag inside is separated by commas ','.
-	// Multiple tags per file are supported, so something like '[delay:0.5,loop:2,pitch:1.2,volume:0.8]filename' will work
-	// Example sentence: Death [loop:2]fx/beep [delay:0.1,loop:2]fx/beep [delay:0.1]fx/beep [delay:0.1]fx/beep [delay:0.1,pitch:1.2,volume:0.5]fx/flatline
+	// Tags: l=loops (int), i=interval between loops (float), p=pitch (float), v=volume multiplier (float), d=delay before the clip (float).
+	// Multiple tags per file are supported, so something like '[d:0.5,l:2,p:1.2,v:0.8]filename' will work
+	// Example sentence: Death [l:2]fx/beep [d:0.1,l:2]fx/beep [d:0.1]fx/beep [d:0.1]fx/beep [d:0.1,p:1.2,v:0.5]fx/flatline
 	// --------------------------------------------------------------
 	public HEVSentence ParseSentence(string sentence)
 	{
@@ -187,6 +188,8 @@ public class SentenceParser
 						else
 							log.LogWarning($"Invalid delay '{val.ToString()}' in tag '{pair.ToString()}'; using the default.");
 					}
+					else
+						log.LogWarning($"Unknown tag '{pair.ToString()}' on '{token.ToString()}'; ignoring it.");
 				}
 				file = token[(end + 1)..];
 			}
@@ -204,11 +207,21 @@ public class SentenceParser
 				continue;
 			}
 
-			var clipAsset = assets.LoadAsset<AudioClip>(allFiles[assetIndex]);
+			// IL2CPP.UnboxValue (behind BundleUtils.LoadAsset<T>) returns null only when the
+			// asset is missing — which FindIndex just ruled out — and throws
+			// InvalidCastException when the name exists but isn't an AudioClip. Fold the
+			// throw into the null path so one bad asset can't abort the whole bundle load.
+			AudioClip clipAsset;
+			try
+			{
+				clipAsset = assets.LoadAsset<AudioClip>(allFiles[assetIndex]);
+			}
+			catch (InvalidCastException)
+			{
+				clipAsset = null;
+			}
 			if (clipAsset == null)
 			{
-				// The name exists in the bundle but isn't an AudioClip; skip it instead of
-				// playing a null clip later.
 				log.LogWarning($"Asset '{allFiles[assetIndex]}' is not an AudioClip; skipping.");
 				continue;
 			}
