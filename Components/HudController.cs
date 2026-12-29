@@ -326,7 +326,8 @@ public class HudController : MonoBehaviour
 	/// later calls return the sprite once it exists. Callers should retry per frame until non-null. If
 	/// generation hasn't produced a sprite within ITEM_ICON_TIMEOUT seconds of the first request, the
 	/// "What" placeholder is returned instead.</remarks>
-	/// <param name="item"></param>
+	/// <param name="item">The item to get the sprite for. Null returns the "What" placeholder.</param>
+	/// <param name="gridSize">The dimensions of the item's grid, forwarded to the game's item-icon generator.</param>
 	/// <returns>The generated sprite, null while the game is still generating the item icon, or the
 	/// "What" placeholder if generation timed out.</returns>
 	public Sprite GetItemSprite(Item item, IntVec2 gridSize)

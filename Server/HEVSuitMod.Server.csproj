@@ -11,6 +11,9 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>disable</Nullable>
     <RepositoryUrl>https://github.com/landonk89/HEVSuitMod</RepositoryUrl>
+    <!-- See the client csproj: CS1591 only fires under forced doc generation, which this
+         project doesn't do (and WTT/SPT metadata members aren't documented either). -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
 
   <!-- Same SptDir resolution as the client project (see ../HEVSuitMod.csproj):

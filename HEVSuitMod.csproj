@@ -12,6 +12,11 @@
     <Nullable>disable</Nullable>
     <PackageProjectUrl></PackageProjectUrl>
     <RepositoryUrl>https://github.com/landonk89/HEVSuitMod</RepositoryUrl>
+    <!-- CS1591 (missing XML comment on a public member) only fires when doc generation is
+         forced via -p:GenerateDocumentationFile. This project doesn't XML-document its full
+         public API, and BepInEx.PluginInfoProps regenerates undocumented members into obj/
+         on every build, so silence it rather than chasing it. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
 
   <!-- The server mod (Server/) is a separate project; keep its sources out of the client build. -->

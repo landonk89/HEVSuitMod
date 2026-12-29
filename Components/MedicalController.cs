@@ -68,7 +68,7 @@ public class MedicalController : MonoBehaviour
 	/// <summary>
 	/// Try to use a medical injector on the player
 	/// </summary>
-	/// <param name="injectorName">The name of the injector to use defined by <paramref name="medInjectors"/> dictionary</param>
+	/// <param name="injectorName">The name of the injector to use, as defined by the <c>medInjectors</c> dictionary</param>
 	// TODO: Make private when testing is complete
 	public void UseInjector(string injectorName)
 	{
