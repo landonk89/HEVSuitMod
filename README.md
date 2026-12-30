@@ -1,7 +1,6 @@
 # HEVSuitMod
 
 This mod will eventually bring Half-Life's HEV suit (and hopefully, many other things) to Escape From Tarkov (SPT or Official mod support if possible after 1.0).
-Currently this is only in the concept stage.
 
 Please see https://github.com/landonk89/HEVSuitAssets for the related asset files for this mod.
 
@@ -13,6 +12,7 @@ This is the first version that I consider somewhat functional.
 * Hud mostly works (the suit-power counter shows the suit's built-in armour durability).
 * Taking damage will display the direction it came from and type (like bullets, barbed wire, fire, etc etc)
 * Major injuries will play a voiceline and automatically inject a relevant stim like morphine (doesn't need to be on your pmc)
+* The suit keeps you in the fight: limbs, stomach, and chest take damage but never black out, and death is denied while your whole-body health is above zero — the head is not protected
 * A crosshair shows where your bullets will hit in the world and highlight red when over a player/bot
 * Working flashlight, toggled with 'J' by default (configurable in settings)
 * Picking up items in the world will display a notification icon on the right side
@@ -35,18 +35,32 @@ The suit has **built-in armour** — class 5, Heavy, Combined material, 100 dura
 
 ## Building and installing
 
-The project references the game's assemblies directly, and they are **not committed** — they are Battlestate / Unity / SPT binaries and are not redistributable. The build reads them straight out of a working SPT install, so you point the build at your own copy.
+The solution contains two projects: the **client mod** (`HEVSuitMod.csproj`, a BepInEx 6 / IL2CPP plugin for SPT 5.0) and the **server mod** (`Server/HEVSuitMod.Server.csproj`, which registers the HEV suit as a custom item). The client build never touches the server sources.
 
-Point `SptDir` at your install using whichever of these suits you. First match wins:
+### Client mod
+
+The client compiles entirely from NuGet references — BepInEx 6, hollow IL2CPP reference copies of the game and SPT assemblies, and SPT's patching helpers, with the feeds and source mapping configured in `NuGet.Config`. **No game install or SPT directory is needed to build it:**
+
+```bash
+dotnet build -c Release
+```
+
+The DLL lands in `bin/Release/net10.0/com.Landonk89.hevsuitmod.dll`. There is no post-build copy step: copy it **and** `hevsuit.bundle` into `<SPT>/BepInEx/plugins/HEVSuitMod/` yourself.
+
+`hevsuit.bundle` (voice lines, sprites, HUD icons) is not built by `dotnet build` — it comes from the companion [HEVSuitAssets](https://github.com/landonk89/HEVSuitAssets) Unity project. With that repo checked out next to this one (`../HEVSuitAssets`), `./build-bundle.sh` rebuilds it headlessly via Unity batch mode (needs the pinned editor, currently Unity `2022.3.62f3`, installed via Unity Hub — or point `UNITY_EDITOR` at any usable editor binary), and `--deploy` copies the result into your SPT install.
+
+### Server mod
+
+The server mod needs a working **SPT 5.0** server install plus **WTT Common Lib 4.0.0** installed into `<SPT>/SPT_Runtime/user/mods/` (SPT 5.0 does not ship it). Point the build at your install with whichever of these suits you; first match wins:
 
 | How | Example |
 |---|---|
-| Command line (wins over everything) | `dotnet build -c Release -p:SptDir='C:\Games\spt'` |
-| `Spt.props` beside the csproj (gitignored) | see below |
+| Command line (wins over everything) | `dotnet build Server/HEVSuitMod.Server.csproj -c Release -p:SptDir='C:\Games\spt'` |
+| `Spt.props` at the repo root (gitignored) | see below |
 | `SPT_DIR` environment variable | `export SPT_DIR='C:\Games\spt'` |
-| Default baked into `HEVSuitMod.csproj` | `/mnt/Secondary/Games/spt` |
+| Default baked into the server csproj | `/mnt/Secondary/Games/spt` |
 
-For a permanent local setting, drop a gitignored `Spt.props` next to the csproj:
+For a permanent local setting, drop a gitignored `Spt.props` next to `HEVSuitMod.csproj`:
 
 ```xml
 <Project>
@@ -56,15 +70,15 @@ For a permanent local setting, drop a gitignored `Spt.props` next to the csproj:
 </Project>
 ```
 
-A trailing slash is optional and mixing `/` and `\` is fine. If the path doesn't point at a real SPT install, the build fails immediately with a message saying so, instead of a wall of missing-reference errors.
+A trailing slash is optional and mixing `/` and `\` is fine. If the path doesn't point at a real SPT install — or WTT Common Lib is missing — the build fails immediately with a message saying so, instead of a wall of missing-reference errors.
 
-Then build and deploy:
+Then deploy with:
 
 ```bash
-dotnet build -c Release
+./build-bundle.sh --deploy-server
 ```
 
-The DLL lands in `bin/Release/netstandard2.1/com.Landonk89.hevsuitmod.dll`. There is no post-build copy step, so copy it **and** `hevsuit.bundle` into `<SPT>/BepInEx/plugins/HEVSuitMod/` yourself.
+which builds the server mod and copies `com.Landonk89.hevsuitmod.server.dll` **and** the `db/` folder into `<SPT>/SPT_Runtime/user/mods/HEVSuitMod/` — restart the SPT server afterwards. The script resolves its own install root via `SPT_DIR` (default `/mnt/Secondary/Games/SPT5`, the SPT 5.0 install) and builds against it. Manual equivalent: `dotnet build Server/HEVSuitMod.Server.csproj -c Release`, then copy the DLL from `Server/bin/Release/net10.0/` and the `Server/db/` folder into that mods directory yourself.
 
 Any contributions or advice are welcome,
 hopefully some talented people who love these two games as much as I do will stumble into this project and find interest!
